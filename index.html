@@ -46,6 +46,9 @@
   .sum { padding: 6px 14px 8px; color: var(--muted); font-size: 13px; display: flex; justify-content: space-between; }
   .sec { padding: 14px 14px 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .6px; color: var(--head-text); display: flex; justify-content: space-between; }
   .sec button { background: none; border: 0; color: var(--muted); font-size: 12px; text-transform: none; letter-spacing: 0; }
+  .sec-tg { justify-content: flex-start; gap: 10px; align-items: center; cursor: pointer; }   /* "mostrar" ao lado do título, longe do botão + */
+  .sec-tg .tg { color: var(--today); font-weight: 600; font-size: 12.5px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 8px; }
+  main { padding-bottom: 90px !important; }                                                   /* o botão + nunca cobre o fim da lista */
   .row { display: flex; gap: 12px; align-items: flex-start; padding: 11px 14px; border-bottom: 1px solid #1a2431; }
   .row:active { background: #151f2c; }
   .row .ck { flex: none; width: 26px; height: 26px; border-radius: 50%; border: 2px solid #9aa4b1; background: none; margin-top: 1px; display: grid; place-items: center; padding: 0; }
@@ -178,7 +181,7 @@
    As regras (passar pendentes para o dia seguinte, repetições, espera, etc.)
    são as MESMAS do arquivo do computador: o bloco abaixo é copiado de lá.
    ========================================================================= */
-const APP_VERSAO = "V1.00.02";          // versão do aplicativo do celular (aparece no menu e no rodapé)
+const APP_VERSAO = "V1.00.03";          // versão do aplicativo do celular (aparece no menu e no rodapé)
 let db = { versao: 1, atividades: [] };
 let view = { dia: null, aba: "dia", filtro: "" };
 function visible(a) { return !view.filtro || a.projeto === view.filtro; }
@@ -829,7 +832,7 @@ function renderDia() {
     html += abertas.map(a => rowHtml(a, { dia: key })).join("") || `<div class="empty">Nada pendente para hoje. 🎉</div>`;
     if (feitas.length) {
       const ab = view.verFeitas;
-      html += `<div class="sec"><span>✓ Concluídas hoje (${feitas.length})</span><button id="tgFeitas">${ab ? "esconder" : "mostrar"}</button></div>`;
+      html += `<div class="sec sec-tg" id="tgFeitas"><span>✓ Concluídas hoje (${feitas.length})</span><button class="tg">${ab ? "▴ esconder" : "▾ mostrar"}</button></div>`;
       if (ab) html += feitas.map(a => rowHtml(a, { dia: key })).join("");
     }
   } else if (key > t) {
@@ -1074,7 +1077,7 @@ document.getElementById("fab").onclick = abrirNova;
 document.getElementById("projChips").onclick = e => { const c = e.target.closest(".chip"); if (c) { view.filtro = c.dataset.p; render(); } };
 document.getElementById("tabs").onclick = e => { const b = e.target.closest("button"); if (b) { view.aba = b.dataset.t; render(); window.scrollTo(0, 0); if (view.aba === "busca") setTimeout(() => { const q = document.getElementById("q"); if (q) q.focus(); }, 50); } };
 document.getElementById("main").addEventListener("click", e => {
-  if (e.target.id === "tgFeitas") { view.verFeitas = !view.verFeitas; render(); return; }
+  if (e.target.closest("#tgFeitas")) { view.verFeitas = !view.verFeitas; render(); return; }
   const row = e.target.closest(".row[data-id]"); if (!row) return;
   if (row.dataset.hist) { snack("Este é o histórico do dia. Para mexer, use o dia de hoje."); return; }
   const a = findTask(row.dataset.id); if (!a) return;
