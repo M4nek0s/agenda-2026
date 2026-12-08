@@ -118,6 +118,12 @@
   .btn.dang { color: var(--late); border-color: #4a2a2a; background: none; }
   .btn.wt { background: rgba(179,157,219,.14); border-color: var(--wait); color: var(--wait); }
   .btn.sm { flex: none; padding: 8px 12px; font-size: 13px; }
+  .quick { display: flex; gap: 6px; margin: 2px 0 4px; }
+  .quick .qb { flex: 1; border: 1px solid var(--wait); background: rgba(179,157,219,.10); color: var(--wait); border-radius: 10px; padding: 10px 0; font-weight: 600; font-size: 13.5px; }
+  .quick .qb:active { background: var(--wait); color: #17121f; }
+  .quick .qb[data-bd="0"] { border-color: var(--line); color: var(--muted); background: none; }
+  .pr-info { font-size: 12.5px; color: var(--muted); line-height: 1.45; margin-bottom: 10px; min-height: 18px; }
+  .pr-info b { color: var(--wait); }
   .note { font-size: 12.5px; color: var(--muted); line-height: 1.5; margin: 4px 0 10px; }
   .menu button { display: block; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line); padding: 15px 4px; font-size: 15px; }
   .alist { list-style: none; margin: 0; padding: 0; }
@@ -172,7 +178,7 @@
    As regras (passar pendentes para o dia seguinte, repetições, espera, etc.)
    são as MESMAS do arquivo do computador: o bloco abaixo é copiado de lá.
    ========================================================================= */
-const APP_VERSAO = "V1.00.01";          // versão do aplicativo do celular (aparece no menu e no rodapé)
+const APP_VERSAO = "V1.00.02";          // versão do aplicativo do celular (aparece no menu e no rodapé)
 let db = { versao: 1, atividades: [] };
 let view = { dia: null, aba: "dia", filtro: "" };
 function visible(a) { return !view.filtro || a.projeto === view.filtro; }
@@ -199,6 +205,10 @@ function easter(y) {
   return new Date(y, month-1, day);
 }
 function holidays(y) {
+  // feriados locais cadastrados em Ajustes (cidade/estado); se mudarem, refaz a lista
+  const loc = ((db && db.config && db.config.feriados) || []);
+  const sig = JSON.stringify(loc);
+  if (holidayCache.__sig !== sig) { Object.keys(holidayCache).forEach(k => delete holidayCache[k]); holidayCache.__sig = sig; }
   if (holidayCache[y]) return holidayCache[y];
   const h = {
     [`${y}-01-01`]: "Confraternização", [`${y}-04-21`]: "Tiradentes", [`${y}-05-01`]: "Dia do Trabalho",
@@ -209,6 +219,10 @@ function holidays(y) {
   h[iso(addDays(p,-47))] = "Carnaval";
   h[iso(addDays(p,-2))] = "Sexta-feira Santa";
   h[iso(addDays(p,60))] = "Corpus Christi";
+  loc.forEach(f => {
+    if (/^\d{2}-\d{2}$/.test(f.d)) h[`${y}-${f.d}`] = f.nome || "Feriado local";          // todo ano
+    else if (f.d && f.d.startsWith(y + "-")) h[f.d] = f.nome || "Feriado local";         // só naquele ano
+  });
   return holidayCache[y] = h;
 }
 function lastDayOfMonth(d) { return new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(); }
@@ -426,6 +440,50 @@ function addBusinessDays(fromIso, n) {
     if (d.getDay() !== 0 && d.getDay() !== 6 && !holidays(d.getFullYear())[iso(d)]) n--;
   }
   return iso(d);
+}
+function prazoRapidoHtml(cls) {
+  return `<div class="quick">
+    <button type="button" class="${cls}" data-bd="1" title="Cada clique soma 1 dia útil">+1 dia útil</button>
+    <button type="button" class="${cls}" data-bd="5" title="Soma 5 dias úteis">+5</button>
+    <button type="button" class="${cls}" data-bd="10" title="Soma 10 dias úteis">+10</button>
+    <button type="button" class="${cls}" data-bd="0" title="Volta a contar do zero (hoje)">Zerar</button></div>
+    <div class="pr-info"></div>`;
+}
+function contarDiasUteis(deIso, ateIso) {
+  let n = 0, d = new Date(deIso + "T00:00");
+  const fim = new Date(ateIso + "T00:00");
+  while (d < fim) { d = addDays(d, 1); if (d.getDay() !== 0 && d.getDay() !== 6 && !holidays(d.getFullYear())[iso(d)]) n++; }
+  return n;
+}
+function feriadosNoPeriodo(deIso, ateIso) {
+  const out = []; let d = new Date(deIso + "T00:00");
+  const fim = new Date(ateIso + "T00:00");
+  while (d < fim) { d = addDays(d, 1); const h = holidays(d.getFullYear())[iso(d)]; if (h && d.getDay() !== 0 && d.getDay() !== 6) out.push(`${h} (${br(iso(d))})`); }
+  return out;
+}
+function ligarPrazoRapido(box, input, hojeIso) {
+  let n = null;                     // dias úteis somados pelos botões (null = data escolhida à mão)
+  const info = box.querySelector(".pr-info");
+  const SEM = ["dom.", "seg.", "ter.", "qua.", "qui.", "sex.", "sáb."];
+  const mostrar = () => {
+    const v = input.value;
+    if (!v) { info.textContent = ""; return; }
+    const dias = v > hojeIso ? contarDiasUteis(hojeIso, v) : 0;
+    const dt = new Date(v + "T00:00");
+    const fer = v > hojeIso ? feriadosNoPeriodo(hojeIso, v) : [];
+    info.innerHTML = `<b>${dias} dia${dias === 1 ? "" : "s"} út${dias === 1 ? "il" : "eis"}</b> a partir de hoje → ${SEM[dt.getDay()]} ${fmtFull(v)}` +
+      (fer.length ? `<br>pula: ${esc(fer.join(", "))}` : "");
+  };
+  box.querySelectorAll("[data-bd]").forEach(b => b.onclick = e => {
+    e.preventDefault();
+    const k = +b.dataset.bd;
+    n = k === 0 ? 0 : (n === null ? 0 : n) + k;
+    input.value = addBusinessDays(hojeIso, n);
+    mostrar();
+  });
+  input.addEventListener("input", () => { n = null; mostrar(); });
+  input.addEventListener("change", () => { n = null; mostrar(); });
+  mostrar();
 }
 /* ---- fim das regras compartilhadas ---- */
 
@@ -850,7 +908,9 @@ function abrirAtividade(id) {
     </div>
     ${marco || a.feita ? "" : `<label class="tog"><input type="checkbox" id="eFoco" ${a.foco ? "checked" : ""}> ⭐ No foco do dia</label>`}
     ${w ? `<div class="box"><h3>⏳ Aguardando resposta</h3>
-        <div class="two"><div class="f">Quem responde<input id="wQuem" value="${esc(w.quem || "")}"></div><div class="f">Resposta até<input id="wAte" type="date" value="${w.ate || ""}"></div></div>
+        <div class="f">Quem responde<input id="wQuem" value="${esc(w.quem || "")}"></div>
+        <div class="f" style="margin-bottom:4px">Resposta até<input id="wAte" type="date" value="${w.ate || ""}"></div>
+        <div id="wQuick">${prazoRapidoHtml("qb")}</div>
         <div class="note">Pedido em ${fmtFull(w.desde)}. Quando a resposta chegar, conclua esta atividade.</div>
         <button class="btn sm" id="wSair">Não está mais aguardando</button></div>` : ""}
     ${filho ? `<div class="box"><h3>📨 Pedido feito</h3><div class="note">Aguardando <b>${esc(filho.aguardando.quem || "resposta")}</b> até ${fmtFull(filho.aguardando.ate)}.</div><button class="btn sm" id="verFilho">Abrir a espera ⏳</button></div>` : ""}
@@ -859,14 +919,17 @@ function abrirAtividade(id) {
     <div class="f">📝 Observações<textarea id="eObs" rows="3">${esc(a.obs || "")}</textarea></div>
     ${r ? `<p class="note">🔁 Esta atividade se repete: ${esc(ruleText(r.regra))}. A repetição é alterada no computador.</p>` : ""}
     ${!marco && !a.feita && !w ? `<div class="btns"><button class="btn wt" id="pedir">⏳ Fiz o pedido — aguardar resposta</button></div>
-      <div class="box" id="pedirBox" hidden><div class="two"><div class="f">Quem precisa responder<input id="pQuem" list="pessoas" placeholder="Ex.: Caixa"></div>
-        <div class="f">Resposta até<input id="pAte" type="date" value="${addBusinessDays(t, 3)}"></div></div>
+      <div class="box" id="pedirBox" hidden><div class="f">Quem precisa responder<input id="pQuem" list="pessoas" placeholder="Ex.: Caixa"></div>
+        <div class="f" style="margin-bottom:4px">Resposta até<input id="pAte" type="date" value="${addBusinessDays(t, 3)}"></div>
+        <div id="pQuick">${prazoRapidoHtml("qb")}</div>
         <datalist id="pessoas">${[...new Set(db.atividades.map(x => x.aguardando && x.aguardando.quem).filter(Boolean))].map(p => `<option value="${esc(p)}">`).join("")}</datalist>
         <div class="note">Esta atividade fica concluída hoje e uma atividade "⏳ aguardando resposta" aparece a partir de amanhã, até você concluí-la.</div>
         <button class="btn pri" id="pOk" style="width:100%">Confirmar pedido</button></div>` : ""}
     <div class="btns"><button class="btn" id="eCancel">Cancelar</button><button class="btn pri" id="eSave">Salvar</button></div>
     <div class="btns"><button class="btn dang" id="eDel">Excluir</button>${!marco ? `<button class="btn" id="eTgl">${a.feita ? "Desmarcar" : "✓ Concluir"}</button>` : ""}</div>`);
   ligarNovoProj("eProj", "eNovoW");
+  if (document.getElementById("wQuick")) ligarPrazoRapido(document.getElementById("wQuick"), document.getElementById("wAte"), t);
+  if (document.getElementById("pQuick")) ligarPrazoRapido(document.getElementById("pQuick"), document.getElementById("pAte"), t);
   const drawCk = () => {
     document.getElementById("ckL").innerHTML = ck.map((c, i) => `<li class="${c.ok ? "ok" : ""}"><input type="checkbox" data-i="${i}" ${c.ok ? "checked" : ""}><span>${esc(c.t)}</span><button data-x="${i}">×</button></li>`).join("");
     document.getElementById("ckN").textContent = ck.length ? `(${ck.filter(c => c.ok).length}/${ck.length})` : "";
