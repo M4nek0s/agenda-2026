@@ -69,6 +69,7 @@
   .pill.p2 { color: #f39a2e; } .pill.p3 { color: #fff; background: var(--late); }
   .pill.ok { color: var(--done); } .pill.w { color: var(--wait); } .pill.wl { color: #fff; background: var(--late); }
   .pill.obs { color: var(--done); border: 1px solid var(--done); background: none; }
+  .ver { text-align: center; color: #4c5664; font-size: 11px; padding: 18px 0 4px; }
   .empty { text-align: center; color: var(--muted); padding: 40px 20px; line-height: 1.6; }
   .st { font-size: 12px; font-weight: 600; }
   .st.done { color: var(--done); } .st.pend { color: var(--badge-text); } .st.late { color: var(--late); } .st.wait { color: var(--wait); } .st.marco { color: var(--marco); }
@@ -171,6 +172,7 @@
    As regras (passar pendentes para o dia seguinte, repetições, espera, etc.)
    são as MESMAS do arquivo do computador: o bloco abaixo é copiado de lá.
    ========================================================================= */
+const APP_VERSAO = "V1.00.01";          // versão do aplicativo do celular (aparece no menu e no rodapé)
 let db = { versao: 1, atividades: [] };
 let view = { dia: null, aba: "dia", filtro: "" };
 function visible(a) { return !view.filtro || a.projeto === view.filtro; }
@@ -437,12 +439,12 @@ const CONF = (() => {
   return { clientId: pick("clientId"), apiKey: pick("apiKey"), projectNumber: pick("projectNumber") };
 })();
 const SCOPE = "https://www.googleapis.com/auth/drive.file";
-let token = null, tokenClient = null, fileId = localStorage.getItem("agenda-mobile-file") || null, fileName = localStorage.getItem("agenda-mobile-file-name") || "atividades.json";
-let baseText = null, version = null, pendente = false, salvando = Promise.resolve(), ultimaSync = null;
+let token = null, tokenExp = 0, tokenClient = null, fileId = localStorage.getItem("agenda-mobile-file") || null, fileName = localStorage.getItem("agenda-mobile-file-name") || "atividades.json";
+let baseText = null, version = null, pendente = false, pendCount = 0, salvando = Promise.resolve(), ultimaSync = null;
 
 try {
   const t = JSON.parse(sessionStorage.getItem("agenda-mobile-token"));
-  if (t && t.exp > Date.now() + 60000) token = t.v;
+  if (t && t.exp > Date.now() + 60000) { token = t.v; tokenExp = t.exp; }
 } catch (e) {}
 
 function whenLoaded(test) { return new Promise(res => { const t = setInterval(() => { if (test()) { clearInterval(t); res(); } }, 100); }); }
@@ -454,11 +456,15 @@ async function initAuth() {
     callback: async r => {
       if (r.error) { setSync("err", "Não foi possível entrar: " + r.error); return; }
       token = r.access_token;
-      sessionStorage.setItem("agenda-mobile-token", JSON.stringify({ v: token, exp: Date.now() + (r.expires_in || 3600) * 1000 }));
+      tokenExp = Date.now() + (r.expires_in || 3600) * 1000;
+      sessionStorage.setItem("agenda-mobile-token", JSON.stringify({ v: token, exp: tokenExp }));
+      renovando = false;
       await depoisDoLogin();
     }
   });
 }
+// o login do Google vale ~1 hora; considera vencido 1 minuto antes
+function loginValido() { if (token && tokenExp && Date.now() > tokenExp - 60000) { token = null; sessionStorage.removeItem("agenda-mobile-token"); } return !!token; }
 function login() {
   if (!tokenClient) { setSync("err", "Ainda carregando o Google… tente de novo em instantes."); return; }
   tokenClient.requestAccessToken({ prompt: "" });
@@ -466,7 +472,7 @@ function login() {
 
 /* ------------------------------ Google Drive ------------------------------ */
 async function api(url, opts = {}) {
-  if (!token) throw Object.assign(new Error("sem login"), { auth: true });
+  if (!loginValido()) throw Object.assign(new Error("sem login"), { auth: true });
   const r = await fetch(url, { ...opts, headers: { ...(opts.headers || {}), Authorization: "Bearer " + token } });
   if (r.status === 401) { token = null; sessionStorage.removeItem("agenda-mobile-token"); throw Object.assign(new Error("sessão expirada"), { auth: true }); }
   if (!r.ok) throw new Error(`Drive respondeu ${r.status}`);
@@ -504,9 +510,21 @@ async function escolherNoDrive() {
   });
 }
 
+// Login vencido? O primeiro toque em qualquer lugar do app já renova (o Google exige um toque para abrir a janela de login).
+let renovando = false;
+document.addEventListener("click", e => {
+  if (renovando || loginValido() || !tokenClient || !fileId || !navigator.onLine) return;
+  if (!document.getElementById("setup").hidden) return;           // a tela de entrada tem o próprio botão
+  if (e.target.closest("#syncBtn")) return;                       // o botão Entrar já faz isso
+  renovando = true;
+  setSync("", "Renovando o acesso ao Google…");
+  login();
+  setTimeout(() => { renovando = false; }, 20000);
+}, true);
+
 /* ------------------------------ Sincronização ------------------------------ */
 function guardarCache() {
-  try { localStorage.setItem(CACHE, JSON.stringify({ db, baseText, version, pendente, fileId })); } catch (e) {}
+  try { localStorage.setItem(CACHE, JSON.stringify({ db, baseText, version, pendente, pendCount, fileId })); } catch (e) {}
 }
 function setSync(kind, text, acao) {
   const el = document.getElementById("sync");
@@ -533,10 +551,11 @@ async function carregar() {
   if (mudou || pendente) await salvar(); else statusOk();
 }
 
+function aguardando() { return pendCount ? `⏳ ${pendCount} alteraç${pendCount === 1 ? "ão" : "ões"} aguardando envio` : ""; }
 function salvar() {
   pendente = true; guardarCache();
-  if (!navigator.onLine) { setSync("err", "Sem internet — as alterações ficam guardadas e vão para o Drive quando voltar."); return salvando; }
-  if (!token) { setSync("err", "Entre com o Google para salvar no Drive.", "Entrar"); return salvando; }
+  if (!navigator.onLine) { setSync("err", `${aguardando() || "Sem internet"} — guardadas neste celular; vão para o Drive quando a internet voltar.`); return salvando; }
+  if (!loginValido()) { setSync("err", `${aguardando() || "Login do Google vencido"} — toque em qualquer lugar ou em Entrar para enviar.`, "Entrar"); return salvando; }
   setSync("", "Salvando…");
   salvando = salvando.then(async () => {
     try {
@@ -549,12 +568,12 @@ function salvar() {
       db.atualizadoEm = new Date().toISOString();
       const texto = JSON.stringify(db, null, 2);
       const r = await enviar(texto);
-      baseText = texto; version = r.version; pendente = false; ultimaSync = new Date();
+      baseText = texto; version = r.version; pendente = false; pendCount = 0; ultimaSync = new Date();
       guardarCache(); statusOk();
     } catch (e) {
       console.error(e);
-      if (e.auth) setSync("err", "A sessão do Google expirou. Entre de novo para salvar.", "Entrar");
-      else setSync("err", "Não consegui salvar no Drive (" + e.message + "). Vou tentar de novo.");
+      if (e.auth) setSync("err", `${aguardando() || "Login do Google vencido"} — toque em qualquer lugar ou em Entrar para enviar.`, "Entrar");
+      else setSync("err", `${aguardando()} Não consegui salvar no Drive (${e.message}). Vou tentar de novo.`);
     }
   });
   return salvando;
@@ -602,7 +621,7 @@ function usarArquivo(id, nome) {
 function telaConfig(msg = "") {
   const s = document.getElementById("setup");
   s.hidden = false;
-  s.innerHTML = `<h1>📅 Agenda</h1>
+  s.innerHTML = `<h1>📅 Agenda <small style="font-size:12px;color:var(--muted);font-weight:400">${APP_VERSAO}</small></h1>
     <p>Falta configurar a ligação com o Google. Normalmente isso já vem no arquivo <b>config.js</b> do GitHub. Se preferir, cole aqui os três dados do Google Cloud (só precisa fazer uma vez neste aparelho).</p>
     <div class="f">Client ID<input id="cfC" value="${esc(CONF.clientId || "")}" placeholder="…apps.googleusercontent.com"></div>
     <div class="f">Chave de API<input id="cfK" value="${esc(CONF.apiKey || "")}" placeholder="AIza…"></div>
@@ -619,7 +638,7 @@ function telaConfig(msg = "") {
 function telaEntrar() {
   const s = document.getElementById("setup");
   s.hidden = false;
-  s.innerHTML = `<h1>📅 Agenda</h1>
+  s.innerHTML = `<h1>📅 Agenda <small style="font-size:12px;color:var(--muted);font-weight:400">${APP_VERSAO}</small></h1>
     <p>Entre com a <b>mesma conta Google</b> onde está o seu <b>atividades.json</b>. O aplicativo só consegue ver esse arquivo — não tem acesso ao resto do seu Drive.</p>
     <button class="btn pri" id="go" style="width:100%">Entrar com Google</button>
     ${db.atividades.length ? `<p class="note" style="margin-top:16px">Você também pode <a href="#" id="offline" style="color:var(--today)">ver a última cópia guardada neste celular</a> (só leitura até entrar).</p>` : ""}`;
@@ -651,6 +670,7 @@ let undoSnap = null;
 function act(fn, msg) {
   const antes = JSON.stringify(db);
   fn();
+  pendCount++;
   rollover();
   render();
   salvar();
@@ -737,6 +757,7 @@ function render() {
   if (view.aba === "wait") main.innerHTML = renderWait();
   else if (view.aba === "busca") renderBusca(main);
   else main.innerHTML = renderDia();
+  if (view.aba !== "busca") main.insertAdjacentHTML("beforeend", `<div class="ver">Agenda ${APP_VERSAO}</div>`);
 }
 
 function renderDia() {
@@ -962,6 +983,7 @@ function abrirMenu() {
     <button id="mArq">📂 Escolher outro arquivo do Drive</button>
     <button id="mSair">🚪 Sair da conta Google neste celular</button>
     <button id="mSobre">ℹ️ Sobre</button></div>
+    <p class="note">Versão do aplicativo: <b>${APP_VERSAO}</b></p>
     <p class="note">Arquivo: <b>${esc(fileName)}</b>${ultimaSync ? ` · última sincronização ${hhmm(ultimaSync)}` : ""}</p>
     <div class="btns"><button class="btn" id="fechar">Fechar</button></div>`);
   document.getElementById("fechar").onclick = () => fecharFolha();
@@ -974,7 +996,7 @@ function abrirMenu() {
   };
   document.getElementById("mSobre").onclick = () => {
     abrirFolha(`<h2>ℹ️ Sobre</h2><p class="note">Versão para celular da sua Agenda de Atividades. Usa o mesmo <b>atividades.json</b> do computador, guardado no seu Google Drive. Se você mexer no celular e no computador quase ao mesmo tempo, as alterações dos dois são juntadas.</p>
-      <p class="note">Alterações de empreendimentos, cores, repetições e ajustes são feitas no computador.</p><div class="btns"><button class="btn" id="fechar">Fechar</button></div>`);
+      <p class="note">Alterações de empreendimentos, cores, repetições e ajustes são feitas no computador.</p><p class="note">Versão: <b>${APP_VERSAO}</b></p><div class="btns"><button class="btn" id="fechar">Fechar</button></div>`);
     document.getElementById("fechar").onclick = () => fecharFolha();
   };
 }
@@ -1012,20 +1034,20 @@ setInterval(() => { const t = iso(today0()); if (t !== ultimoDia) { if (view.dia
 (async function iniciar() {
   try {
     const c = JSON.parse(localStorage.getItem(CACHE));
-    if (c && c.db && (!c.fileId || c.fileId === fileId)) { db = c.db; baseText = c.baseText; version = c.version; pendente = !!c.pendente; }
+    if (c && c.db && (!c.fileId || c.fileId === fileId)) { db = c.db; baseText = c.baseText; version = c.version; pendente = !!c.pendente; pendCount = c.pendCount || (c.pendente ? 1 : 0); }
   } catch (e) {}
   view.dia = iso(today0());
   render();
   if (!CONF.clientId || !CONF.apiKey || !CONF.projectNumber) { telaConfig(); return; }
   if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
   if (!navigator.onLine) {
-    setSync("err", "Sem internet — mostrando a última cópia. O que você fizer vai para o Drive quando a conexão voltar.");
+    setSync("err", `Sem internet — mostrando a última cópia.${pendCount ? " " + aguardando() + "." : ""} O que você fizer vai para o Drive quando a conexão voltar.`);
     if (!db.atividades.length) { telaEntrar(); }
     await new Promise(res => window.addEventListener("online", res, { once: true }));
   }
   await initAuth();
   if (token) await depoisDoLogin();
-  else if (db.atividades.length && fileId) { setSync("err", "Toque em Entrar para sincronizar com o Drive.", "Entrar"); }
+  else if (db.atividades.length && fileId) { setSync("err", `${aguardando() ? aguardando() + " — " : ""}toque em qualquer lugar ou em Entrar para sincronizar com o Drive.`, "Entrar"); }
   else telaEntrar();
 })();
 </script>
