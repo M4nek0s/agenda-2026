@@ -1,0 +1,1033 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1620">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Agenda</title>
+<script src="config.js"></script>
+<style>
+  :root {
+    --bg: #0f1620; --cell: #121b27; --line: #26303d; --text: #e6e9ee; --muted: #7d8794;
+    --today: #f39a2e; --done: #5fc77a; --late: #ef5b5b; --badge: #1d2a3a; --badge-text: #6fb3ff;
+    --marco: #e5c07b; --wait: #b39ddb; --head: #3a3324; --head-text: #d9d2c0;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 15px; }
+  body { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
+  button { font: inherit; color: inherit; }
+
+  /* Topo */
+  header { position: sticky; top: 0; z-index: 10; background: var(--bg); border-bottom: 1px solid var(--line); padding-top: env(safe-area-inset-top); }
+  .bar { display: flex; align-items: center; gap: 4px; padding: 8px 8px 4px; }
+  .ib { background: none; border: 0; width: 40px; height: 40px; border-radius: 10px; font-size: 20px; display: grid; place-items: center; }
+  .ib:active { background: var(--badge); }
+  .ib.badge { position: relative; }
+  .ib .n { position: absolute; top: 3px; right: 2px; background: var(--today); color: #1b1206; border-radius: 9px; font-size: 10.5px; font-weight: 700; padding: 0 5px; line-height: 16px; }
+  .ib .n.late { background: var(--late); color: #fff; }
+  .dt { flex: 1; text-align: center; line-height: 1.15; }
+  .dt b { display: block; font-size: 17px; }
+  .dt small { color: var(--muted); font-size: 12.5px; }
+  .dt.hoje b { color: var(--today); }
+  .chips { display: flex; gap: 6px; overflow-x: auto; padding: 4px 10px 8px; scrollbar-width: none; }
+  .chips::-webkit-scrollbar { display: none; }
+  .chip { flex: none; border: 1px solid var(--line); background: var(--badge); border-radius: 16px; padding: 5px 11px; font-size: 13px; white-space: nowrap; }
+  .chip.on { border-color: var(--c, var(--today)); color: var(--c, var(--today)); font-weight: 600; background: color-mix(in srgb, var(--c, var(--today)) 14%, transparent); }
+  .sync { font-size: 11.5px; color: var(--muted); padding: 0 12px 6px; display: flex; gap: 8px; align-items: center; }
+  .sync.err { color: var(--late); }
+  .sync button { background: var(--today); color: #1b1206; border: 0; border-radius: 6px; padding: 3px 10px; font-weight: 600; font-size: 12px; }
+
+  /* Lista */
+  main { padding: 6px 0 20px; }
+  .sum { padding: 6px 14px 8px; color: var(--muted); font-size: 13px; display: flex; justify-content: space-between; }
+  .sec { padding: 14px 14px 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .6px; color: var(--head-text); display: flex; justify-content: space-between; }
+  .sec button { background: none; border: 0; color: var(--muted); font-size: 12px; text-transform: none; letter-spacing: 0; }
+  .row { display: flex; gap: 12px; align-items: flex-start; padding: 11px 14px; border-bottom: 1px solid #1a2431; }
+  .row:active { background: #151f2c; }
+  .row .ck { flex: none; width: 26px; height: 26px; border-radius: 50%; border: 2px solid #9aa4b1; background: none; margin-top: 1px; display: grid; place-items: center; padding: 0; }
+  .row.done .ck { background: var(--done); border-color: var(--done); }
+  .row.done .ck::after { content: ""; width: 10px; height: 5px; border: 2.5px solid #0f1620; border-top: 0; border-right: 0; transform: rotate(-45deg) translate(1px, -1px); }
+  .row.wait .ck { border-style: dashed; border-color: var(--wait); }
+  .row .ct { flex: 1; min-width: 0; }
+  .row .l1 { line-height: 1.35; overflow-wrap: anywhere; }
+  .row.done .l1 { color: var(--muted); text-decoration: line-through; }
+  .row .l2 { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; }
+  .row.faded { opacity: .55; }
+  .row.hist { opacity: .3; }
+  .row.hist .ck { border-width: 1.5px; }
+  .row.foco:not(.done) { background: rgba(229,192,123,.08); box-shadow: inset 3px 0 0 var(--marco); }
+  .row.marco { background: rgba(229,192,123,.08); box-shadow: inset 3px 0 0 var(--marco); }
+  .row.marco .l1 { color: var(--marco); font-weight: 600; }
+  .row.marco .flag { flex: none; width: 26px; text-align: center; color: var(--marco); font-size: 18px; }
+  .tag { display: inline-block; font-size: 11.5px; font-weight: 600; padding: 0 6px; border-radius: 4px; color: var(--c); border: 1px solid var(--c); margin-right: 6px; line-height: 18px; vertical-align: 1px; }
+  .pill { font-size: 11.5px; padding: 1px 7px; border-radius: 10px; background: var(--badge); color: var(--muted); white-space: nowrap; }
+  .pill.a1 { color: #e5c07b; } .pill.a2 { color: #f39a2e; } .pill.a3 { color: #fff; background: var(--late); }
+  .pill.p2 { color: #f39a2e; } .pill.p3 { color: #fff; background: var(--late); }
+  .pill.ok { color: var(--done); } .pill.w { color: var(--wait); } .pill.wl { color: #fff; background: var(--late); }
+  .pill.obs { color: var(--done); border: 1px solid var(--done); background: none; }
+  .empty { text-align: center; color: var(--muted); padding: 40px 20px; line-height: 1.6; }
+  .st { font-size: 12px; font-weight: 600; }
+  .st.done { color: var(--done); } .st.pend { color: var(--badge-text); } .st.late { color: var(--late); } .st.wait { color: var(--wait); } .st.marco { color: var(--marco); }
+
+  /* Busca */
+  .search { padding: 10px 12px; position: sticky; top: 0; }
+  .search input { width: 100%; background: #0b1119; color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 11px 12px; font: inherit; }
+  .search input:focus { border-color: var(--today); outline: none; }
+  mark { background: rgba(243,154,46,.35); color: inherit; border-radius: 2px; }
+
+  /* Botão + e abas */
+  #fab { position: fixed; right: 16px; bottom: calc(76px + env(safe-area-inset-bottom)); width: 58px; height: 58px; border-radius: 18px; border: 0;
+    background: var(--today); color: #1b1206; font-size: 30px; font-weight: 600; box-shadow: 0 6px 18px rgba(0,0,0,.45); z-index: 11; }
+  nav#tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 12; display: flex; background: #0c121a; border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+  nav#tabs button { flex: 1; background: none; border: 0; padding: 8px 0 9px; font-size: 20px; color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  nav#tabs button span { font-size: 11.5px; }
+  nav#tabs button.on { color: var(--today); }
+  nav#tabs .n { font-size: 10.5px; background: var(--wait); color: #17121f; border-radius: 8px; padding: 0 5px; margin-left: 3px; font-weight: 700; }
+
+  /* Folha (janela de baixo) */
+  .sheet { position: fixed; inset: 0; z-index: 30; }
+  .sheet[hidden] { display: none; }
+  .sh-bg { position: absolute; inset: 0; background: rgba(0,0,0,.55); }
+  .sh { position: absolute; left: 0; right: 0; bottom: 0; max-height: 92vh; overflow-y: auto; background: #151e2b; border-radius: 18px 18px 0 0;
+    padding: 8px 16px calc(18px + env(safe-area-inset-bottom)); box-shadow: 0 -10px 30px rgba(0,0,0,.5); }
+  .sh::before { content: ""; display: block; width: 40px; height: 4px; border-radius: 2px; background: #3a4554; margin: 2px auto 10px; }
+  .sh h2 { font-size: 18px; margin: 4px 0 12px; }
+  .f { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; font-size: 12.5px; color: var(--muted); }
+  .f input, .f select, .f textarea { background: #0b1119; color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 11px 12px; font: inherit; font-size: 15px; color-scheme: dark; width: 100%; }
+  .f textarea { min-height: 70px; resize: vertical; }
+  .f input:focus, .f select:focus, .f textarea:focus { border-color: var(--today); outline: none; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .tog { display: flex; align-items: center; gap: 10px; padding: 10px 0; font-size: 15px; }
+  .tog input { width: 22px; height: 22px; accent-color: var(--today); }
+  .box { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; }
+  .box h3 { margin: 0 0 8px; font-size: 13px; color: var(--head-text); }
+  .ckl { list-style: none; margin: 0; padding: 0; }
+  .ckl li { display: flex; gap: 10px; align-items: center; padding: 6px 0; border-bottom: 1px solid #1d2734; }
+  .ckl li input { width: 22px; height: 22px; accent-color: var(--done); flex: none; }
+  .ckl li span { flex: 1; overflow-wrap: anywhere; }
+  .ckl li.ok span { color: var(--muted); text-decoration: line-through; }
+  .ckl li button { background: none; border: 0; color: var(--muted); font-size: 18px; }
+  .btns { display: flex; gap: 8px; margin-top: 8px; }
+  .btn { flex: 1; border: 1px solid var(--line); background: var(--badge); border-radius: 12px; padding: 13px; font-weight: 600; font-size: 15px; }
+  .btn.pri { background: var(--today); border-color: var(--today); color: #1b1206; }
+  .btn.dang { color: var(--late); border-color: #4a2a2a; background: none; }
+  .btn.wt { background: rgba(179,157,219,.14); border-color: var(--wait); color: var(--wait); }
+  .btn.sm { flex: none; padding: 8px 12px; font-size: 13px; }
+  .note { font-size: 12.5px; color: var(--muted); line-height: 1.5; margin: 4px 0 10px; }
+  .menu button { display: block; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line); padding: 15px 4px; font-size: 15px; }
+  .alist { list-style: none; margin: 0; padding: 0; }
+  .alist li { padding: 10px 2px; border-bottom: 1px solid var(--line); line-height: 1.4; font-size: 14px; }
+  .alist .w { color: var(--late); font-weight: 600; } .alist .s { color: #f39a2e; font-weight: 600; }
+
+  /* Tela inicial / configuração */
+  #setup { position: fixed; inset: 0; z-index: 40; background: var(--bg); overflow-y: auto; padding: calc(24px + env(safe-area-inset-top)) 20px 30px; }
+  #setup[hidden] { display: none; }
+  #setup h1 { font-size: 24px; margin: 0 0 6px; }
+  #setup p { color: var(--muted); line-height: 1.55; }
+  #setup .err { color: var(--late); margin-top: 10px; }
+  #snack { position: fixed; left: 12px; right: 12px; bottom: calc(76px + env(safe-area-inset-bottom)); z-index: 50; background: #22303f; border: 1px solid var(--line);
+    border-radius: 12px; padding: 12px 14px; display: none; align-items: center; gap: 10px; box-shadow: 0 8px 22px rgba(0,0,0,.5); }
+  #snack.on { display: flex; }
+  #snack span { flex: 1; font-size: 14px; }
+  #snack button { background: none; border: 0; color: var(--today); font-weight: 700; font-size: 14px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="bar" id="barDia">
+    <button class="ib" id="prev" aria-label="Dia anterior">‹</button>
+    <div class="dt" id="dayLabel"></div>
+    <button class="ib" id="next" aria-label="Próximo dia">›</button>
+    <button class="ib badge" id="bell" aria-label="Avisos">🔔</button>
+    <button class="ib" id="menu" aria-label="Menu">⋮</button>
+  </div>
+  <div class="chips" id="projChips"></div>
+  <div class="sync" id="sync"></div>
+</header>
+
+<main id="main"></main>
+<button id="fab" aria-label="Nova atividade">+</button>
+<nav id="tabs">
+  <button data-t="dia" class="on">📅<span>Dia</span></button>
+  <button data-t="wait">⏳<span id="tabWait">Aguardando</span></button>
+  <button data-t="busca">🔎<span>Buscar</span></button>
+</nav>
+
+<div class="sheet" id="sheet" hidden><div class="sh-bg"></div><div class="sh" id="sh"></div></div>
+<div id="snack"><span></span><button></button></div>
+
+<div id="setup" hidden></div>
+
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script src="https://apis.google.com/js/api.js" async defer></script>
+<script>
+/* =========================================================================
+   Agenda de Atividades — versão para celular
+   Os dados ficam no mesmo atividades.json do Google Drive usado no computador.
+   As regras (passar pendentes para o dia seguinte, repetições, espera, etc.)
+   são as MESMAS do arquivo do computador: o bloco abaixo é copiado de lá.
+   ========================================================================= */
+let db = { versao: 1, atividades: [] };
+let view = { dia: null, aba: "dia", filtro: "" };
+function visible(a) { return !view.filtro || a.projeto === view.filtro; }
+
+/* ---- Regras copiadas do arquivo do computador (agenda-de-atividades.html) ---- */
+const MESES = ["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
+const MES_CURTO = ["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"];
+const holidayCache = {};
+const PALETTE = ["#6fb3ff","#f39a2e","#5fc77a","#c792ea","#ef7aa8","#4fd1c5","#e5c07b","#ff6b6b",
+                 "#9fa8da","#a3d977","#ffb3d1","#7fdbff","#d19a66","#b39ddb","#80cbc4","#fff59d"];
+let colorsChanged = false;
+const CFG_PADRAO = { avisoPrazo: 2, idadeLaranja: 7, idadeVermelha: 15 };
+const DIAS_CURTOS = ["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"];
+function iso(d) { return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; }
+function addDays(d, n) { const x = new Date(d); x.setDate(x.getDate() + n); return x; }
+function today0() { const d = new Date(); d.setHours(0,0,0,0); return d; }
+function br(isoStr) { const [, m, d] = isoStr.split("-"); return `${d}/${m}`; }
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+function esc(s) { return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function easter(y) {
+  const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),
+        h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),
+        month=Math.floor((h+l-7*m+114)/31),day=((h+l-7*m+114)%31)+1;
+  return new Date(y, month-1, day);
+}
+function holidays(y) {
+  if (holidayCache[y]) return holidayCache[y];
+  const h = {
+    [`${y}-01-01`]: "Confraternização", [`${y}-04-21`]: "Tiradentes", [`${y}-05-01`]: "Dia do Trabalho",
+    [`${y}-09-07`]: "Independência", [`${y}-10-12`]: "N. Sra. Aparecida", [`${y}-11-02`]: "Finados",
+    [`${y}-11-15`]: "Proclamação da República", [`${y}-11-20`]: "Consciência Negra", [`${y}-12-25`]: "Natal"
+  };
+  const p = easter(y);
+  h[iso(addDays(p,-47))] = "Carnaval";
+  h[iso(addDays(p,-2))] = "Sexta-feira Santa";
+  h[iso(addDays(p,60))] = "Corpus Christi";
+  return holidayCache[y] = h;
+}
+function lastDayOfMonth(d) { return new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(); }
+function ruleMatches(r, key) {
+  if (key < r.inicio) return false;
+  const d = new Date(key + "T00:00"), g = r.regra;
+  if (g.tipo === "util") return d.getDay() > 0 && d.getDay() < 6 && !holidays(d.getFullYear())[key];
+  if (g.tipo === "semanal") return (g.dias || []).includes(d.getDay());
+  if (g.tipo === "mensal") return d.getDate() === Math.min(g.dia, lastDayOfMonth(d));
+  return false;
+}
+function ruleText(g) {
+  if (g.tipo === "util") return "todo dia útil";
+  if (g.tipo === "semanal") return "toda semana: " + (g.dias || []).map(i => DIAS_CURTOS[i]).join(", ");
+  if (g.tipo === "mensal") return `todo mês, dia ${g.dia}`;
+  return "";
+}
+function generateRecurring() {
+  const t = iso(today0());
+  let changed = false;
+  (db.recorrencias || []).forEach(r => {
+    let from = r.ultima ? iso(addDays(new Date(r.ultima + "T00:00"), 1)) : r.inicio;
+    if (from > t) return;
+    let last = null, d = new Date(from + "T00:00"), guard = 0;
+    while (iso(d) <= t && guard++ < 800) { if (ruleMatches(r, iso(d))) last = iso(d); d = addDays(d, 1); }
+    r.ultima = t; changed = true;
+    if (!last) return;
+    if (db.atividades.some(a => a.recorrencia === r.id && (!a.feita || a.data === last || (a.dataOriginal || a.data) === last))) return;
+    const n = { id: uid(), titulo: r.titulo, data: last, feita: false, criadaEm: Date.now(), recorrencia: r.id };
+    if (r.projeto) n.projeto = r.projeto;
+    if (r.obs) n.obs = r.obs;
+    db.atividades.push(n);
+  });
+  return changed;
+}
+function recurringPreviews(key) {
+  return (db.recorrencias || []).filter(r =>
+    ruleMatches(r, key) && key > (r.ultima || "") && visible(r) &&
+    !db.atividades.some(a => a.recorrencia === r.id && (!a.feita || a.data === key))
+  ).map(r => ({ preview: true, rec: r, titulo: r.titulo, projeto: r.projeto, data: key, id: "rec-" + r.id }));
+}
+function colorOf(name) {
+  if (!name || name === "Sem projeto") return "#9aa4b1";
+  db.cores = db.cores || {};
+  if (name === "Geral" && !db.cores.Geral) return "#9aa4b1";
+  if (!db.cores[name]) {
+    const used = Object.values(db.cores);
+    db.cores[name] = PALETTE.find(c => !used.includes(c)) || PALETTE[used.length % PALETTE.length];
+    colorsChanged = true;
+  }
+  return db.cores[name];
+}
+function parseChecklist(txt) {
+  return String(txt).split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(l => {
+    l = l.replace(/^([-*•·]|\d+[.)])\s+/, "");                       // marcador de lista
+    const ok = /^(\[[xX✓]\]|☑|✅|✔|✓)/.test(l);                      // já marcado?
+    const t = l.replace(/^(\[[ xX✓]?\]|☐|☑|✅|✔|✓)\s*/, "").trim();   // caixinha
+    return t ? { t, ok } : null;
+  }).filter(Boolean);
+}
+function doneDate(a) { return a.feita ? (a.concluidaEm ? iso(new Date(a.concluidaEm)) : a.data) : ""; }
+function startDate(a) { return a.dataOriginal || a.data || ""; }
+function fmtFull(isoStr) { if (!isoStr) return ""; const [y, m, d] = isoStr.split("-"); return `${d}/${m}/${y}`; }
+function norm(x) { return String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); }
+function cfg() { return { ...CFG_PADRAO, ...(db.config || {}) }; }
+function prazoInfo(a) {
+  if (!a.prazo || a.feita) return null;
+  const n = daysBetween(iso(today0()), a.prazo);
+  const txt = n < 0 ? `vencido há ${-n}d` : n === 0 ? "vence hoje" : n === 1 ? "vence amanhã" : `faltam ${n}d`;
+  const av = cfg().avisoPrazo;
+  return { n, txt, lvl: n <= av ? "p3" : n <= Math.max(7, av + 5) ? "p2" : "" };
+}
+function projRank(a) { return !a.projeto ? 2 : a.projeto === "Geral" ? 1 : 0; }
+function projCmp(a, b) { return projRank(a) - projRank(b) || (a.projeto || "").localeCompare(b.projeto || "", "pt-BR"); }
+function sortList(l) {
+  return l.sort((a, b) =>
+    ((b.tipo === "marco") - (a.tipo === "marco")) ||
+    ((!!b.foco && !b.feita) - (!!a.foco && !a.feita)) ||
+    projCmp(a, b) ||
+    (a.dataOriginal || a.data || "").localeCompare(b.dataOriginal || b.data || "") ||
+    (a.criadaEm || 0) - (b.criadaEm || 0));
+}
+function findTask(id) { return db.atividades.find(x => x.id === id); }
+function allProjects() {
+  return [...new Set([...db.atividades.map(a => a.projeto), ...Object.keys(db.cores || {})].filter(Boolean))]
+    .sort((a, b) => (a === "Geral") - (b === "Geral") || a.localeCompare(b, "pt-BR"));
+}
+function isRec(a) { return !!(a.recorrencia && (db.recorrencias || []).some(r => r.id === a.recorrencia)); }
+function normalizeDb(obj) {
+  if (obj && Array.isArray(obj.atividades)) return { versao: 1, ...obj };
+  if (Array.isArray(obj)) return { versao: 1, atividades: obj };
+  return { versao: 1, atividades: [] };
+}
+function mergeDb(base, local, remoto) {
+  base = base || { atividades: [] };
+  const J = x => JSON.stringify(x === undefined ? null : x);
+  const porId = (lista, b, l, r) => {
+    const mb = new Map((b || []).map(x => [x.id, x])), ml = new Map((l || []).map(x => [x.id, x])), mr = new Map((r || []).map(x => [x.id, x]));
+    const ids = [...new Set([...(r || []).map(x => x.id), ...(l || []).map(x => x.id)])];
+    const out = [];
+    ids.forEach(id => {
+      const vb = mb.get(id), vl = ml.get(id), vr = mr.get(id);
+      const mudouAqui = J(vl) !== J(vb);
+      const v = mudouAqui ? vl : vr;
+      if (v) out.push(v);
+    });
+    return out;
+  };
+  const porChave = (b, l, r) => {
+    b = b || {}; l = l || {}; r = r || {};
+    const out = {};
+    new Set([...Object.keys(r), ...Object.keys(l)]).forEach(k => {
+      const v = J(l[k]) !== J(b[k]) ? l[k] : r[k];
+      if (v !== undefined) out[k] = v;
+    });
+    return out;
+  };
+  const m = { ...remoto };
+  m.atividades = porId("atividades", base.atividades, local.atividades, remoto.atividades);
+  m.recorrencias = porId("recorrencias", base.recorrencias, local.recorrencias, remoto.recorrencias);
+  m.cores = porChave(base.cores, local.cores, remoto.cores);
+  m.config = J(local.config) !== J(base.config) ? local.config : remoto.config;
+  if (!m.recorrencias.length) delete m.recorrencias;
+  if (!m.config) delete m.config;
+  return m;
+}
+function daysBetween(a, b) { return Math.round((new Date(b + "T00:00") - new Date(a + "T00:00")) / 86400000); }
+function rollover() {
+  const t = iso(today0());
+  let changed = generateRecurring();
+  // espera sem pedido feito não existe: se o pedido de origem não está concluído, a espera é removida
+  const antes = db.atividades.length;
+  db.atividades = db.atividades.filter(x => {
+    if (!(x.origem && x.aguardando && !x.feita)) return true;
+    const o = findTask(x.origem) ||
+      db.atividades.find(y => y !== x && !y.aguardando && y.titulo === x.titulo && (y.projeto || "") === (x.projeto || ""));
+    return !(o && !o.feita);
+  });
+  if (db.atividades.length !== antes) changed = true;
+  db.atividades.forEach(a => { if (a.pedido && !a.feita) { delete a.pedido; changed = true; } });
+
+  const grupos = {};
+  db.atividades.forEach(a => { if (a.origem && a.aguardando && !a.feita) (grupos[a.origem] ||= []).push(a); });
+  Object.entries(grupos).forEach(([orig, lista]) => {
+    if (lista.length < 2) return;
+    const o = findTask(orig);
+    const manter = lista.find(x => o && o.pedido && o.pedido.espera === x.id) ||
+                   lista.reduce((m, x) => (x.criadaEm || 0) > (m.criadaEm || 0) ? x : m);
+    db.atividades = db.atividades.filter(x => !lista.includes(x) || x === manter);
+    if (o && o.pedido) o.pedido = { ...o.pedido, quem: manter.aguardando.quem, ate: manter.aguardando.ate, espera: manter.id };
+    changed = true;
+  });
+  [...db.atividades].forEach(a => {
+    if (a.aguardando && !a.origem) {
+      const w = a.aguardando;
+      const ate = w.ate || a.data || t;
+      a.pedido = { quem: w.quem, ate };
+      delete a.aguardando;
+      if (!a.feita) {
+        const n = { id: uid(), titulo: a.titulo, data: iso(addDays(new Date(w.desde + "T00:00"), 1)), feita: false,
+                    criadaEm: Date.now(), aguardando: { quem: w.quem, desde: w.desde, ate }, origem: a.id };
+        if (a.projeto) n.projeto = a.projeto;
+        a.pedido.espera = n.id;
+        a.feita = true; a.concluidaEm = new Date(w.desde + "T12:00").toISOString();
+        a.data = w.desde; delete a.dataOriginal;
+        db.atividades.push(n);
+      }
+      changed = true;
+    }
+    if (!a.data) { a.data = t; changed = true; return; }       // toda atividade sem dia vai para hoje
+    if (a.tipo !== "marco" && !a.feita && a.data < t) {
+      if (!a.dataOriginal) a.dataOriginal = a.data;
+      a.data = t;
+      changed = true;
+    }
+  });
+  return changed;
+}
+function statusOf(a) {
+  const t = iso(today0());
+  if (a.tipo === "marco") return { k: "marco", txt: "⚑ Marco", ord: 4 };
+  if (a.feita) return { k: "done", txt: "✓ Concluída", ord: 3 };
+  if (a.aguardando) {
+    const w = a.aguardando, late = w.ate && w.ate < t;
+    return { k: "wait", late, txt: `⏳ Aguardando ${w.quem || "resposta"}` + (w.ate ? (late ? ` · ⚠ prazo ${br(w.ate)}` : ` · até ${br(w.ate)}`) : ""), ord: 1 };
+  }
+  const desde = a.dataOriginal || a.data;
+  const dias = desde ? daysBetween(desde, t) : 0;
+  if (desde && desde > t) return { k: "pend", txt: "○ Programada", ord: 2 };
+  if (dias >= cfg().idadeLaranja) return { k: "late", txt: `○ Pendente há ${dias} dias`, ord: 0 };
+  return { k: "pend", txt: dias > 0 ? `○ Pendente há ${dias} dia${dias > 1 ? "s" : ""}` : "○ Pendente", ord: 0 };
+}
+function alertsList() {
+  const t = iso(today0()), out = [];
+  db.atividades.forEach(a => {
+    if (a.feita || a.tipo === "marco") return;
+    const nome = (a.projeto ? a.projeto + " — " : "") + a.titulo;
+    if (a.prazo) {
+      const n = daysBetween(t, a.prazo);
+      if (n <= cfg().avisoPrazo) out.push({ id: a.id + ":pz", nivel: n < 0 ? 0 : 1, txt: `⏰ <b>${esc(nome)}</b>: ` + (n < 0 ? `<span class="w">prazo vencido há ${-n} dia(s)</span>` : n === 0 ? `<span class="w">prazo vence hoje</span>` : `<span class="s">prazo vence ${n === 1 ? "amanhã" : "em " + n + " dias"}</span>`),
+        plain: `⏰ ${nome}: ` + (n < 0 ? `prazo vencido há ${-n} dia(s)` : n === 0 ? "prazo vence hoje" : `prazo vence em ${n} dia(s)`) });
+    }
+    if (a.aguardando && a.aguardando.ate && a.aguardando.ate <= t) {
+      const n = daysBetween(a.aguardando.ate, t), quem = a.aguardando.quem || "resposta";
+      out.push({ id: a.id + ":ag", nivel: n > 0 ? 0 : 1, txt: `⏳ <b>${esc(nome)}</b>: ` + (n > 0 ? `<span class="w">${esc(quem)} — resposta atrasada ${n} dia(s)</span>` : `<span class="s">${esc(quem)} — resposta prevista para hoje</span>`),
+        plain: `⏳ ${nome}: ${quem} — ` + (n > 0 ? `resposta atrasada ${n} dia(s)` : "resposta prevista para hoje") });
+    }
+  });
+  return out.sort((x, y) => x.nivel - y.nivel);
+}
+function addBusinessDays(fromIso, n) {
+  let d = new Date(fromIso + "T00:00");
+  while (n > 0) {
+    d = addDays(d, 1);
+    if (d.getDay() !== 0 && d.getDay() !== 6 && !holidays(d.getFullYear())[iso(d)]) n--;
+  }
+  return iso(d);
+}
+/* ---- fim das regras compartilhadas ---- */
+
+/* ------------------------- Configuração e login ------------------------- */
+const CACHE = "agenda-mobile-cache-v1";
+const CONF = (() => {
+  const c = window.AGENDA_CONFIG || {};
+  let local = {};
+  try { local = JSON.parse(localStorage.getItem("agenda-mobile-conf")) || {}; } catch (e) {}
+  const pick = k => (c[k] && !String(c[k]).startsWith("COLE_")) ? c[k] : local[k];
+  return { clientId: pick("clientId"), apiKey: pick("apiKey"), projectNumber: pick("projectNumber") };
+})();
+const SCOPE = "https://www.googleapis.com/auth/drive.file";
+let token = null, tokenClient = null, fileId = localStorage.getItem("agenda-mobile-file") || null, fileName = localStorage.getItem("agenda-mobile-file-name") || "atividades.json";
+let baseText = null, version = null, pendente = false, salvando = Promise.resolve(), ultimaSync = null;
+
+try {
+  const t = JSON.parse(sessionStorage.getItem("agenda-mobile-token"));
+  if (t && t.exp > Date.now() + 60000) token = t.v;
+} catch (e) {}
+
+function whenLoaded(test) { return new Promise(res => { const t = setInterval(() => { if (test()) { clearInterval(t); res(); } }, 100); }); }
+
+async function initAuth() {
+  await whenLoaded(() => window.google && google.accounts && google.accounts.oauth2);
+  tokenClient = google.accounts.oauth2.initTokenClient({
+    client_id: CONF.clientId, scope: SCOPE,
+    callback: async r => {
+      if (r.error) { setSync("err", "Não foi possível entrar: " + r.error); return; }
+      token = r.access_token;
+      sessionStorage.setItem("agenda-mobile-token", JSON.stringify({ v: token, exp: Date.now() + (r.expires_in || 3600) * 1000 }));
+      await depoisDoLogin();
+    }
+  });
+}
+function login() {
+  if (!tokenClient) { setSync("err", "Ainda carregando o Google… tente de novo em instantes."); return; }
+  tokenClient.requestAccessToken({ prompt: "" });
+}
+
+/* ------------------------------ Google Drive ------------------------------ */
+async function api(url, opts = {}) {
+  if (!token) throw Object.assign(new Error("sem login"), { auth: true });
+  const r = await fetch(url, { ...opts, headers: { ...(opts.headers || {}), Authorization: "Bearer " + token } });
+  if (r.status === 401) { token = null; sessionStorage.removeItem("agenda-mobile-token"); throw Object.assign(new Error("sessão expirada"), { auth: true }); }
+  if (!r.ok) throw new Error(`Drive respondeu ${r.status}`);
+  return r;
+}
+const DRIVE = "https://www.googleapis.com/drive/v3/files";
+async function meta() { return (await api(`${DRIVE}/${fileId}?fields=id,name,version,modifiedTime,trashed`)).json(); }
+async function baixar() {
+  const m = await meta();
+  const txt = (await (await api(`${DRIVE}/${fileId}?alt=media`)).text()).trim();
+  return { m, txt };
+}
+async function enviar(texto) {
+  const r = await api(`https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=media&fields=version,modifiedTime`, {
+    method: "PATCH", headers: { "Content-Type": "application/json" }, body: texto });
+  return r.json();
+}
+async function procurarArquivo() {
+  const q = encodeURIComponent("name='atividades.json' and trashed=false");
+  const r = await (await api(`${DRIVE}?q=${q}&fields=files(id,name,modifiedTime)&spaces=drive`)).json();
+  return r.files || [];
+}
+async function escolherNoDrive() {
+  await whenLoaded(() => window.gapi);
+  await new Promise(res => gapi.load("picker", res));
+  return new Promise(res => {
+    const v = new google.picker.DocsView(google.picker.ViewId.DOCS).setMimeTypes("application/json,text/plain").setMode(google.picker.DocsViewMode.LIST);
+    const p = new google.picker.PickerBuilder().addView(v).setOAuthToken(token).setDeveloperKey(CONF.apiKey).setAppId(CONF.projectNumber)
+      .setTitle("Escolha o atividades.json").setLocale("pt-BR")
+      .setCallback(d => {
+        if (d.action === google.picker.Action.PICKED) res(d.docs[0]);
+        else if (d.action === google.picker.Action.CANCEL) res(null);
+      }).build();
+    p.setVisible(true);
+  });
+}
+
+/* ------------------------------ Sincronização ------------------------------ */
+function guardarCache() {
+  try { localStorage.setItem(CACHE, JSON.stringify({ db, baseText, version, pendente, fileId })); } catch (e) {}
+}
+function setSync(kind, text, acao) {
+  const el = document.getElementById("sync");
+  el.className = "sync " + (kind || "");
+  el.innerHTML = `<span>${text}</span>` + (acao ? `<button id="syncBtn">${acao}</button>` : "");
+  if (acao) document.getElementById("syncBtn").onclick = () => login();
+}
+function hhmm(d = new Date()) { return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; }
+function statusOk() { setSync("", `✓ Salvo no Drive${ultimaSync ? " às " + hhmm(ultimaSync) : ""}`); }
+
+async function carregar() {
+  setSync("", "Carregando do Drive…");
+  const { m, txt } = await baixar();
+  if (m.trashed) throw new Error("O arquivo está na lixeira do Drive.");
+  fileName = m.name; localStorage.setItem("agenda-mobile-file-name", fileName);
+  const remoto = normalizeDb(txt ? JSON.parse(txt) : null);
+  if (pendente && baseText) db = mergeDb(JSON.parse(baseText), db, remoto);   // alterações feitas sem conexão/sem login
+  else db = remoto;
+  baseText = txt; version = m.version;
+  const mudou = rollover();
+  ultimaSync = new Date();
+  guardarCache();
+  render();
+  if (mudou || pendente) await salvar(); else statusOk();
+}
+
+function salvar() {
+  pendente = true; guardarCache();
+  if (!navigator.onLine) { setSync("err", "Sem internet — as alterações ficam guardadas e vão para o Drive quando voltar."); return salvando; }
+  if (!token) { setSync("err", "Entre com o Google para salvar no Drive.", "Entrar"); return salvando; }
+  setSync("", "Salvando…");
+  salvando = salvando.then(async () => {
+    try {
+      const m = await meta();
+      if (m.version !== version) {                       // mudou no computador desde a última leitura: junta
+        const txt = (await (await api(`${DRIVE}/${fileId}?alt=media`)).text()).trim();
+        db = mergeDb(baseText ? JSON.parse(baseText) : null, db, normalizeDb(JSON.parse(txt)));
+        rollover(); render();
+      }
+      db.atualizadoEm = new Date().toISOString();
+      const texto = JSON.stringify(db, null, 2);
+      const r = await enviar(texto);
+      baseText = texto; version = r.version; pendente = false; ultimaSync = new Date();
+      guardarCache(); statusOk();
+    } catch (e) {
+      console.error(e);
+      if (e.auth) setSync("err", "A sessão do Google expirou. Entre de novo para salvar.", "Entrar");
+      else setSync("err", "Não consegui salvar no Drive (" + e.message + "). Vou tentar de novo.");
+    }
+  });
+  return salvando;
+}
+
+// voltou para o app: busca alterações feitas no computador
+async function conferirRemoto() {
+  if (!token || !fileId || !navigator.onLine) return;
+  try {
+    await salvando;
+    if (pendente) { await salvar(); return; }
+    const m = await meta();
+    if (m.version !== version) await carregar();
+    else if (rollover()) await salvar();
+    else render();
+  } catch (e) { if (e.auth) setSync("err", "Entre de novo com o Google para sincronizar.", "Entrar"); }
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) conferirRemoto(); });
+window.addEventListener("online", () => conferirRemoto());
+setInterval(() => { if (!document.hidden) conferirRemoto(); }, 60000);
+
+async function depoisDoLogin() {
+  document.getElementById("setup").hidden = true;
+  try {
+    if (!fileId) {
+      setSync("", "Procurando o atividades.json…");
+      const fs = await procurarArquivo();
+      if (fs.length === 1) usarArquivo(fs[0].id, fs[0].name);
+      else { telaEscolherArquivo(fs.length > 1); return; }
+    }
+    await carregar();
+  } catch (e) {
+    console.error(e);
+    if (e.auth) setSync("err", "Entre com o Google para continuar.", "Entrar");
+    else if (/404/.test(e.message)) { fileId = null; localStorage.removeItem("agenda-mobile-file"); telaEscolherArquivo(false); }
+    else setSync("err", "Erro: " + e.message);
+  }
+}
+function usarArquivo(id, nome) {
+  fileId = id; fileName = nome || "atividades.json";
+  localStorage.setItem("agenda-mobile-file", id); localStorage.setItem("agenda-mobile-file-name", fileName);
+}
+
+/* ------------------------------ Telas iniciais ------------------------------ */
+function telaConfig(msg = "") {
+  const s = document.getElementById("setup");
+  s.hidden = false;
+  s.innerHTML = `<h1>📅 Agenda</h1>
+    <p>Falta configurar a ligação com o Google. Normalmente isso já vem no arquivo <b>config.js</b> do GitHub. Se preferir, cole aqui os três dados do Google Cloud (só precisa fazer uma vez neste aparelho).</p>
+    <div class="f">Client ID<input id="cfC" value="${esc(CONF.clientId || "")}" placeholder="…apps.googleusercontent.com"></div>
+    <div class="f">Chave de API<input id="cfK" value="${esc(CONF.apiKey || "")}" placeholder="AIza…"></div>
+    <div class="f">Número do projeto<input id="cfP" value="${esc(CONF.projectNumber || "")}" inputmode="numeric"></div>
+    <button class="btn pri" id="cfOk" style="width:100%">Salvar e continuar</button>
+    <div class="err">${esc(msg)}</div>`;
+  document.getElementById("cfOk").onclick = () => {
+    const v = { clientId: document.getElementById("cfC").value.trim(), apiKey: document.getElementById("cfK").value.trim(), projectNumber: document.getElementById("cfP").value.trim() };
+    if (!v.clientId || !v.apiKey || !v.projectNumber) return telaConfig("Preencha os três campos.");
+    localStorage.setItem("agenda-mobile-conf", JSON.stringify(v));
+    location.reload();
+  };
+}
+function telaEntrar() {
+  const s = document.getElementById("setup");
+  s.hidden = false;
+  s.innerHTML = `<h1>📅 Agenda</h1>
+    <p>Entre com a <b>mesma conta Google</b> onde está o seu <b>atividades.json</b>. O aplicativo só consegue ver esse arquivo — não tem acesso ao resto do seu Drive.</p>
+    <button class="btn pri" id="go" style="width:100%">Entrar com Google</button>
+    ${db.atividades.length ? `<p class="note" style="margin-top:16px">Você também pode <a href="#" id="offline" style="color:var(--today)">ver a última cópia guardada neste celular</a> (só leitura até entrar).</p>` : ""}`;
+  document.getElementById("go").onclick = login;
+  const off = document.getElementById("offline");
+  if (off) off.onclick = e => { e.preventDefault(); s.hidden = true; render(); setSync("err", "Mostrando a cópia guardada. Entre para sincronizar.", "Entrar"); };
+}
+function telaEscolherArquivo(varios) {
+  const s = document.getElementById("setup");
+  s.hidden = false;
+  s.innerHTML = `<h1>📂 Escolha o arquivo</h1>
+    <p>${varios ? "Encontrei mais de um <b>atividades.json</b>." : "Na primeira vez, é preciso apontar qual é o seu <b>atividades.json</b> no Drive."}
+    Toque no botão e escolha o arquivo que está na sua pasta (a mesma do computador).</p>
+    <button class="btn pri" id="pick" style="width:100%">Escolher no Google Drive</button>
+    <p class="note" style="margin-top:14px">Se a janela de escolha não abrir bem no celular, faça este passo uma vez pelo computador, abrindo este mesmo endereço no Chrome. Depois disso o celular encontra o arquivo sozinho.</p>`;
+  document.getElementById("pick").onclick = async () => {
+    try {
+      const d = await escolherNoDrive();
+      if (!d) return;
+      usarArquivo(d.id, d.name);
+      s.hidden = true;
+      await carregar();
+    } catch (e) { console.error(e); s.querySelector("p").insertAdjacentHTML("afterend", `<p class="err">${esc(e.message)}</p>`); }
+  };
+}
+
+/* ------------------------------ Ações ------------------------------ */
+let undoSnap = null;
+function act(fn, msg) {
+  const antes = JSON.stringify(db);
+  fn();
+  rollover();
+  render();
+  salvar();
+  if (msg) snack(msg, "Desfazer", () => { db = JSON.parse(antes); rollover(); render(); salvar(); });
+}
+let snackT = null;
+function snack(msg, acao, fn) {
+  const s = document.getElementById("snack");
+  s.querySelector("span").textContent = msg;
+  const b = s.querySelector("button");
+  b.textContent = acao || ""; b.style.display = acao ? "" : "none";
+  b.onclick = () => { s.classList.remove("on"); fn && fn(); };
+  s.classList.add("on");
+  clearTimeout(snackT); snackT = setTimeout(() => s.classList.remove("on"), 5000);
+}
+function toggleFeita(a) {
+  const t = iso(today0());
+  if (!a.feita && a.check && a.check.some(c => !c.ok) &&
+      !confirm(`Ainda há ${a.check.filter(c => !c.ok).length} item(ns) do checklist sem marcar. Concluir mesmo assim?`)) return;
+  act(() => {
+    a.feita = !a.feita;
+    if (a.feita) { delete a.foco; a.concluidaEm = new Date().toISOString(); if (a.data > t) a.data = t; }
+    else {
+      delete a.concluidaEm;
+      db.atividades = db.atividades.filter(x => !(x.origem === a.id && x.aguardando && !x.feita));
+      delete a.pedido;
+    }
+  }, a.feita ? "Desmarcada." : "Concluída ✓");
+}
+
+/* ------------------------------ Desenho ------------------------------ */
+const DIAS_LONGOS = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
+function tagHtml(p) { return p ? `<span class="tag" style="--c:${colorOf(p)}">${esc(p)}</span>` : ""; }
+function pills(a, dayKey) {
+  const t = iso(today0()), c = cfg(), out = [];
+  if (a.foco && !a.feita) out.push(`<span class="pill" style="color:var(--marco)">⭐ foco</span>`);
+  if (isRec(a)) out.push(`<span class="pill">🔁</span>`);
+  if (a.dataOriginal && a.dataOriginal !== a.data && !a.feita && !a.aguardando) {
+    const d = daysBetween(a.dataOriginal, t);
+    out.push(`<span class="pill ${d >= c.idadeVermelha ? "a3" : d >= c.idadeLaranja ? "a2" : "a1"}">↻ ${d}d</span>`);
+  }
+  if (a.prazo && !a.feita) { const p = prazoInfo(a); out.push(`<span class="pill ${p.lvl}">⏰ ${br(a.prazo)} · ${p.txt}</span>`); }
+  if (a.check && a.check.length) { const ok = a.check.filter(x => x.ok).length; out.push(`<span class="pill ${ok === a.check.length ? "ok" : ""}">☑ ${ok}/${a.check.length}</span>`); }
+  if (a.aguardando && !a.feita) {
+    const w = a.aguardando, late = w.ate && (dayKey || t) > w.ate;
+    out.push(`<span class="pill ${late ? "wl" : "w"}">⏳ ${esc(w.quem || "resposta")}${w.ate ? (late ? ` · era p/ ${br(w.ate)}` : ` · até ${br(w.ate)}`) : ""}</span>`);
+  }
+  if (a.pedido && a.feita) out.push(`<span class="pill">pedido a ${esc(a.pedido.quem || "—")} · até ${br(a.pedido.ate)}</span>`);
+  if (a.obs) out.push(`<span class="pill obs">📝</span>`);
+  return out.length ? `<div class="l2">${out.join("")}</div>` : "";
+}
+function rowHtml(a, opts = {}) {
+  if (a.tipo === "marco") return `<div class="row marco" data-id="${a.id}"><span class="flag">⚑</span><div class="ct"><div class="l1">${tagHtml(a.projeto)}${esc(a.titulo)}</div>${pills(a)}</div></div>`;
+  if (a.preview) return `<div class="row faded"><button class="ck" disabled style="border-style:dotted"></button><div class="ct"><div class="l1">${tagHtml(a.rec.projeto)}🔁 ${esc(a.rec.titulo)}</div><div class="l2"><span class="pill">${esc(ruleText(a.rec.regra))}</span></div></div></div>`;
+  const cls = ["row", a.feita && "done", a.aguardando && !a.feita && "wait", a.foco && "foco", opts.faded && "faded", opts.hist && "hist"].filter(Boolean).join(" ");
+  const titulo = opts.hl ? opts.hl(a.titulo) : esc(a.titulo);
+  return `<div class="${cls}" data-id="${a.id}"${opts.hist ? ' data-hist="1"' : ""}><button class="ck" aria-label="Concluir"></button>
+    <div class="ct"><div class="l1">${tagHtml(a.projeto)}${a.aguardando && !a.feita ? "⏳ " : ""}${titulo}</div>${pills(a, opts.dia)}${opts.extra || ""}</div></div>`;
+}
+
+function render() {
+  const t = iso(today0());
+  if (!view.dia) view.dia = t;
+  // cabeçalho
+  const d = new Date(view.dia + "T00:00"), hol = holidays(d.getFullYear())[view.dia];
+  const rel = view.dia === t ? "Hoje" : view.dia === iso(addDays(today0(), 1)) ? "Amanhã" : view.dia === iso(addDays(today0(), -1)) ? "Ontem" : DIAS_LONGOS[d.getDay()];
+  const lab = document.getElementById("dayLabel");
+  lab.className = "dt" + (view.dia === t ? " hoje" : "");
+  lab.innerHTML = `<b>${rel}${view.dia !== t ? ` <span style="font-size:12px;color:var(--today)">· voltar a hoje</span>` : ""}</b><small>${d.getDate()} de ${MESES[d.getMonth()]} de ${d.getFullYear()}${hol ? " · " + hol : ""}</small>`;
+  document.getElementById("barDia").style.visibility = view.aba === "dia" ? "visible" : "hidden";
+  // empreendimentos
+  const projs = allProjects();
+  if (view.filtro && !projs.includes(view.filtro)) view.filtro = "";
+  document.getElementById("projChips").innerHTML = `<button class="chip ${!view.filtro ? "on" : ""}" data-p="">Todos</button>` +
+    projs.map(p => `<button class="chip ${view.filtro === p ? "on" : ""}" style="--c:${colorOf(p)}" data-p="${esc(p)}">${esc(p)}</button>`).join("");
+  // avisos e abas
+  const al = alertsList(), bell = document.getElementById("bell");
+  bell.innerHTML = "🔔" + (al.length ? `<span class="n ${al.some(x => x.nivel === 0) ? "late" : ""}">${al.length}</span>` : "");
+  const nw = db.atividades.filter(a => a.aguardando && !a.feita).length;
+  document.getElementById("tabWait").innerHTML = "Aguardando" + (nw ? `<span class="n">${nw}</span>` : "");
+  document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.t === view.aba));
+  document.getElementById("fab").style.display = view.aba === "busca" ? "none" : "";
+  const main = document.getElementById("main");
+  if (view.aba === "wait") main.innerHTML = renderWait();
+  else if (view.aba === "busca") renderBusca(main);
+  else main.innerHTML = renderDia();
+}
+
+function renderDia() {
+  const t = iso(today0()), key = view.dia;
+  const own = sortList(db.atividades.filter(a => a.data === key && visible(a)));
+  const marcos = own.filter(a => a.tipo === "marco");
+  let html = marcos.map(a => rowHtml(a)).join("");
+  if (key === t) {
+    const tasks = own.filter(a => a.tipo !== "marco"), abertas = tasks.filter(a => !a.feita), feitas = tasks.filter(a => a.feita);
+    html += `<div class="sum"><span>${abertas.length} pendente${abertas.length === 1 ? "" : "s"}</span><span>${feitas.length} de ${tasks.length} concluídas</span></div>`;
+    html += abertas.map(a => rowHtml(a, { dia: key })).join("") || `<div class="empty">Nada pendente para hoje. 🎉</div>`;
+    if (feitas.length) {
+      const ab = view.verFeitas;
+      html += `<div class="sec"><span>✓ Concluídas hoje (${feitas.length})</span><button id="tgFeitas">${ab ? "esconder" : "mostrar"}</button></div>`;
+      if (ab) html += feitas.map(a => rowHtml(a, { dia: key })).join("");
+    }
+  } else if (key > t) {
+    const reps = db.atividades.filter(a => a.tipo !== "marco" && !a.feita && a.data && a.data >= t && a.data < key && visible(a));
+    const prev = recurringPreviews(key);
+    const lista = sortList([...reps, ...own.filter(a => a.tipo !== "marco"), ...prev]);
+    html += `<div class="sum"><span>${lista.length} atividade${lista.length === 1 ? "" : "s"} para este dia</span><span>${reps.length} vêm de antes</span></div>`;
+    html += lista.map(a => a.preview ? rowHtml(a) : rowHtml(a, { faded: a.data !== key, dia: key })).join("") ||
+      `<div class="empty">Nada programado.<br>Toque em <b>+</b> para agendar algo para este dia.</div>`;
+  } else {
+    const feitas = db.atividades.filter(a => a.tipo !== "marco" && a.feita && doneDate(a) === key && visible(a));
+    const abertas = db.atividades.filter(a => a.tipo !== "marco" && visible(a) && startDate(a) && startDate(a) <= key && (!a.feita || doneDate(a) > key));
+    html += `<div class="sum"><span>Histórico</span><span>${feitas.length} concluída${feitas.length === 1 ? "" : "s"} · ${abertas.length} em aberto</span></div>`;
+    html += sortList(feitas).map(a => rowHtml(a, { dia: key })).join("");
+    if (abertas.length) html += `<div class="sec"><span>Estavam em aberto neste dia (${abertas.length})</span></div>` + sortList(abertas).map(a => rowHtml(a, { hist: true, dia: key })).join("");
+    if (!feitas.length && !abertas.length) html += `<div class="empty">Nada registrado neste dia.</div>`;
+  }
+  return html;
+}
+function renderWait() {
+  const t = iso(today0());
+  const l = db.atividades.filter(a => a.aguardando && !a.feita && visible(a))
+    .sort((a, b) => (a.aguardando.ate || "").localeCompare(b.aguardando.ate || ""));
+  return `<div class="sec"><span>⏳ Aguardando resposta (${l.length})</span></div>` +
+    (l.map(a => rowHtml(a, { extra: `<div class="note" style="margin:4px 0 0">pedido em ${br(a.aguardando.desde)} · há ${Math.max(0, daysBetween(a.aguardando.desde, t))} dia(s)</div>` })).join("") ||
+     `<div class="empty">Nenhum pedido aguardando resposta.<br>Abra uma atividade e toque em <b>⏳ Fiz o pedido</b>.</div>`);
+}
+let buscaQ = "";
+function renderBusca(main) {
+  if (!main.querySelector("#q")) main.innerHTML = `<div class="search"><input id="q" type="search" placeholder="Buscar: alvará, IPTU, Caixa, S091…" value="${esc(buscaQ)}"></div><div id="res"></div>`;
+  const words = norm(buscaQ).split(/\s+/).filter(Boolean), res = document.getElementById("res");
+  if (!words.length) { res.innerHTML = `<div class="empty">Digite uma palavra para procurar em todas as atividades — também nas observações, nos checklists e em quem precisa responder.</div>`; return; }
+  const hl = txt => { let h = esc(txt); words.forEach(w => { h = h.replace(new RegExp(`(${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})`, "gi"), "<mark>$1</mark>"); }); return h; };
+  const l = db.atividades.filter(a => visible(a) && words.every(w => norm([a.titulo, a.projeto, a.obs, a.aguardando && a.aguardando.quem, a.pedido && a.pedido.quem, (a.check || []).map(c => c.t).join(" ")].join(" ")).includes(w)))
+    .sort((a, b) => statusOf(a).ord - statusOf(b).ord || (b.data || "").localeCompare(a.data || ""));
+  res.innerHTML = `<div class="sum"><span>${l.length} resultado(s)</span></div>` + l.map(a => {
+    const s = statusOf(a), cls = s.k === "wait" && s.late ? "late" : s.k;
+    return rowHtml(a, { hl, extra: `<div style="margin-top:4px"><span class="st ${cls}">${esc(s.txt)}</span>${a.feita ? ` <span class="note">· concluída em ${fmtFull(doneDate(a))}</span>` : ""}</div>` });
+  }).join("");
+}
+
+/* ------------------------------ Folhas (janelas) ------------------------------ */
+const sheet = document.getElementById("sheet"), sh = document.getElementById("sh");
+function abrirFolha(html) { document.getElementById("snack").classList.remove("on"); sh.innerHTML = html; sheet.hidden = false; sh.scrollTop = 0; history.pushState({ folha: 1 }, ""); }
+function fecharFolha(semHistorico) { if (sheet.hidden) return; sheet.hidden = true; if (!semHistorico && history.state && history.state.folha) history.back(); }
+sheet.querySelector(".sh-bg").onclick = () => fecharFolha();
+window.addEventListener("popstate", () => fecharFolha(true));   // botão "voltar" do Android fecha a janela
+
+function projOptions(sel) {
+  return `<option value="">— sem empreendimento —</option>` + allProjects().map(p => `<option value="${esc(p)}" ${p === sel ? "selected" : ""}>${esc(p)}</option>`).join("") + `<option value="__novo">+ Novo empreendimento…</option>`;
+}
+function lerProj(selId, novoId) {
+  let p = document.getElementById(selId).value;
+  if (p === "__novo") { const n = document.getElementById(novoId).value.trim(); p = n ? (allProjects().find(x => norm(x) === norm(n)) || n) : ""; }
+  return p;
+}
+function ligarNovoProj(selId, wrapId) {
+  document.getElementById(selId).onchange = e => { document.getElementById(wrapId).hidden = e.target.value !== "__novo"; };
+}
+
+function abrirAtividade(id) {
+  let a = findTask(id); if (!a) return;
+  const ref = () => { a = findTask(id) || a; };   // pega a versão atual (pode ter sido juntada com o computador)
+  const t = iso(today0()), w = a.aguardando, marco = a.tipo === "marco";
+  const filho = !w ? db.atividades.find(x => x.origem === a.id && x.aguardando && !x.feita) : null;
+  let ck = (a.check || []).map(c => ({ ...c }));
+  const r = (db.recorrencias || []).find(x => x.id === a.recorrencia);
+  abrirFolha(`
+    <h2>${marco ? "⚑ Marco" : w ? "⏳ Aguardando resposta" : a.feita ? "✓ Atividade concluída" : "Atividade"}</h2>
+    <div class="f">Atividade<textarea id="eTit" rows="2">${esc(a.titulo)}</textarea></div>
+    <div class="f">Empreendimento<select id="eProj">${projOptions(a.projeto)}</select></div>
+    <div class="f" id="eNovoW" hidden>Nome do novo empreendimento<input id="eNovo"></div>
+    <div class="two">
+      <div class="f">${marco ? "Data" : "Agendada para"}<input id="eData" type="date" value="${a.data || t}"></div>
+      ${marco ? "" : `<div class="f">⏰ Prazo final<input id="ePrazo" type="date" value="${a.prazo || ""}"></div>`}
+    </div>
+    ${marco || a.feita ? "" : `<label class="tog"><input type="checkbox" id="eFoco" ${a.foco ? "checked" : ""}> ⭐ No foco do dia</label>`}
+    ${w ? `<div class="box"><h3>⏳ Aguardando resposta</h3>
+        <div class="two"><div class="f">Quem responde<input id="wQuem" value="${esc(w.quem || "")}"></div><div class="f">Resposta até<input id="wAte" type="date" value="${w.ate || ""}"></div></div>
+        <div class="note">Pedido em ${fmtFull(w.desde)}. Quando a resposta chegar, conclua esta atividade.</div>
+        <button class="btn sm" id="wSair">Não está mais aguardando</button></div>` : ""}
+    ${filho ? `<div class="box"><h3>📨 Pedido feito</h3><div class="note">Aguardando <b>${esc(filho.aguardando.quem || "resposta")}</b> até ${fmtFull(filho.aguardando.ate)}.</div><button class="btn sm" id="verFilho">Abrir a espera ⏳</button></div>` : ""}
+    <div class="box"><h3>☑ Checklist <span id="ckN"></span></h3><ul class="ckl" id="ckL"></ul>
+      <div class="f" style="margin:8px 0 0"><textarea id="ckAdd" rows="1" placeholder="Adicionar itens (um por linha, pode colar uma lista)"></textarea></div></div>
+    <div class="f">📝 Observações<textarea id="eObs" rows="3">${esc(a.obs || "")}</textarea></div>
+    ${r ? `<p class="note">🔁 Esta atividade se repete: ${esc(ruleText(r.regra))}. A repetição é alterada no computador.</p>` : ""}
+    ${!marco && !a.feita && !w ? `<div class="btns"><button class="btn wt" id="pedir">⏳ Fiz o pedido — aguardar resposta</button></div>
+      <div class="box" id="pedirBox" hidden><div class="two"><div class="f">Quem precisa responder<input id="pQuem" list="pessoas" placeholder="Ex.: Caixa"></div>
+        <div class="f">Resposta até<input id="pAte" type="date" value="${addBusinessDays(t, 3)}"></div></div>
+        <datalist id="pessoas">${[...new Set(db.atividades.map(x => x.aguardando && x.aguardando.quem).filter(Boolean))].map(p => `<option value="${esc(p)}">`).join("")}</datalist>
+        <div class="note">Esta atividade fica concluída hoje e uma atividade "⏳ aguardando resposta" aparece a partir de amanhã, até você concluí-la.</div>
+        <button class="btn pri" id="pOk" style="width:100%">Confirmar pedido</button></div>` : ""}
+    <div class="btns"><button class="btn" id="eCancel">Cancelar</button><button class="btn pri" id="eSave">Salvar</button></div>
+    <div class="btns"><button class="btn dang" id="eDel">Excluir</button>${!marco ? `<button class="btn" id="eTgl">${a.feita ? "Desmarcar" : "✓ Concluir"}</button>` : ""}</div>`);
+  ligarNovoProj("eProj", "eNovoW");
+  const drawCk = () => {
+    document.getElementById("ckL").innerHTML = ck.map((c, i) => `<li class="${c.ok ? "ok" : ""}"><input type="checkbox" data-i="${i}" ${c.ok ? "checked" : ""}><span>${esc(c.t)}</span><button data-x="${i}">×</button></li>`).join("");
+    document.getElementById("ckN").textContent = ck.length ? `(${ck.filter(c => c.ok).length}/${ck.length})` : "";
+  };
+  drawCk();
+  document.getElementById("ckL").onchange = e => { const i = e.target.dataset.i; if (i !== undefined) { ck[i].ok = e.target.checked; drawCk(); } };
+  document.getElementById("ckL").onclick = e => { const i = e.target.dataset.x; if (i !== undefined) { ck.splice(+i, 1); drawCk(); } };
+  const ckAdd = document.getElementById("ckAdd");
+  ckAdd.onkeydown = e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); parseChecklist(ckAdd.value).forEach(c => ck.push(c)); ckAdd.value = ""; drawCk(); } };
+  ckAdd.onpaste = e => { const txt = e.clipboardData.getData("text"); if (/\r?\n/.test(txt.trim())) { e.preventDefault(); parseChecklist(txt).forEach(c => ck.push(c)); drawCk(); } };
+
+  const aplicarCampos = () => {
+    ref();
+    const tit = document.getElementById("eTit").value.trim(); if (tit) a.titulo = tit;
+    const p = lerProj("eProj", "eNovo"); if (p) { a.projeto = p; colorOf(p); } else delete a.projeto;
+    const nd = document.getElementById("eData").value;
+    if (nd && nd !== a.data) {          // mesma regra do arrastar no computador
+      if (!a.dataOriginal && a.data && a.data < nd && !marco) a.dataOriginal = a.data;
+      a.data = nd;
+      if (a.dataOriginal && a.dataOriginal >= a.data) delete a.dataOriginal;
+    }
+    const pz = document.getElementById("ePrazo"); if (pz) { if (pz.value) a.prazo = pz.value; else delete a.prazo; }
+    const fo = document.getElementById("eFoco"); if (fo) { if (fo.checked) a.foco = true; else delete a.foco; }
+    if (ckAdd.value.trim()) parseChecklist(ckAdd.value).forEach(c => ck.push(c));
+    if (ck.length) a.check = ck; else delete a.check;
+    const ob = document.getElementById("eObs").value.trim(); if (ob) a.obs = ob; else delete a.obs;
+    if (w) {
+      a.aguardando = { ...w, quem: document.getElementById("wQuem").value.trim(), ate: document.getElementById("wAte").value || w.ate };
+      const o = a.origem && findTask(a.origem);
+      if (o && o.pedido) o.pedido = { ...o.pedido, quem: a.aguardando.quem, ate: a.aguardando.ate };
+    }
+  };
+  document.getElementById("eCancel").onclick = () => fecharFolha();
+  document.getElementById("eSave").onclick = () => { act(aplicarCampos, "Salvo."); fecharFolha(); };
+  document.getElementById("eDel").onclick = () => {
+    ref();
+    const kids = db.atividades.filter(x => x.origem === a.id && x.aguardando && !x.feita);
+    if (!confirm(`Excluir "${a.titulo}"?` + (kids.length ? "\n\nA espera ⏳ ligada a este pedido também será excluída." : ""))) return;
+    const pararRep = isRec(a) && confirm("Esta atividade se repete 🔁.\n\nParar também a repetição?");
+    fecharFolha();
+    act(() => {
+      db.atividades = db.atividades.filter(x => x !== a && !kids.includes(x));
+      if (pararRep) db.recorrencias = db.recorrencias.filter(x => x.id !== a.recorrencia);
+    }, "Excluída.");
+  };
+  const tg = document.getElementById("eTgl");
+  if (tg) tg.onclick = () => { act(aplicarCampos); fecharFolha(); ref(); toggleFeita(a); };
+  if (filho) document.getElementById("verFilho").onclick = () => { fecharFolha(); setTimeout(() => abrirAtividade(filho.id), 50); };
+  if (w) document.getElementById("wSair").onclick = () => { act(() => { aplicarCampos(); delete a.aguardando; }, "Não está mais aguardando."); fecharFolha(); };
+  const pedir = document.getElementById("pedir");
+  if (pedir) {
+    pedir.onclick = () => { document.getElementById("pedirBox").hidden = false; pedir.parentElement.hidden = true; document.getElementById("pQuem").focus(); };
+    document.getElementById("pOk").onclick = () => {
+      const q = document.getElementById("pQuem").value.trim(), ate = document.getElementById("pAte").value || addBusinessDays(t, 3);
+      act(() => {
+        aplicarCampos();
+        const n = { id: uid(), titulo: a.titulo, data: iso(addDays(today0(), 1)), feita: false, criadaEm: Date.now(),
+                    aguardando: { quem: q, desde: t, ate }, origem: a.id };
+        if (a.projeto) n.projeto = a.projeto;
+        a.feita = true; delete a.foco; a.concluidaEm = new Date().toISOString();
+        if (a.data !== t) { a.data = t; delete a.dataOriginal; }
+        a.pedido = { quem: q, ate, espera: n.id };
+        db.atividades.push(n);
+      }, "Pedido registrado. Aguardando resposta a partir de amanhã.");
+      fecharFolha();
+    };
+  }
+}
+
+function abrirNova() {
+  const t = iso(today0());
+  const dia = view.dia && view.dia > t ? view.dia : t;
+  abrirFolha(`<h2>+ Nova atividade</h2>
+    <div class="f">Atividade<textarea id="nTit" rows="2" placeholder="Ex.: Protocolar pedido de habite-se"></textarea></div>
+    <div class="f">Empreendimento<select id="nProj">${projOptions(view.filtro)}</select></div>
+    <div class="f" id="nNovoW" hidden>Nome do novo empreendimento<input id="nNovo"></div>
+    <div class="two"><div class="f">Agendar a partir de<input id="nData" type="date" value="${dia}"></div>
+      <div class="f">⏰ Prazo final<input id="nPrazo" type="date"></div></div>
+    <div class="f">📝 Observações<textarea id="nObs" rows="2"></textarea></div>
+    <label class="tog"><input type="checkbox" id="nFoco"> ⭐ Colocar no foco do dia</label>
+    <label class="tog"><input type="checkbox" id="nMarco"> ⚑ É um marco (evento, sem checkbox)</label>
+    <div class="note" id="nErr" style="color:var(--late)"></div>
+    <div class="btns"><button class="btn" id="nCancel">Cancelar</button><button class="btn pri" id="nOk">Adicionar</button></div>`);
+  ligarNovoProj("nProj", "nNovoW");
+  setTimeout(() => { const x = document.getElementById("nTit"); if (x && !sheet.hidden) x.focus(); }, 120);
+  document.getElementById("nCancel").onclick = () => fecharFolha();
+  document.getElementById("nOk").onclick = () => {
+    const tit = document.getElementById("nTit").value.trim(), data = document.getElementById("nData").value;
+    if (!tit) { document.getElementById("nErr").textContent = "Escreva o nome da atividade."; return; }
+    const p = lerProj("nProj", "nNovo"), marco = document.getElementById("nMarco").checked;
+    const a = { id: uid(), titulo: tit, data: data || t, feita: false, criadaEm: Date.now() };
+    if (p) a.projeto = p;
+    if (marco) a.tipo = "marco";
+    else {
+      const pz = document.getElementById("nPrazo").value; if (pz) a.prazo = pz;
+      if (document.getElementById("nFoco").checked) a.foco = true;
+    }
+    const ob = document.getElementById("nObs").value.trim(); if (ob) a.obs = ob;
+    fecharFolha();
+    act(() => { db.atividades.push(a); if (p) colorOf(p); }, a.data === t ? "Atividade adicionada a hoje." : `Agendada para ${fmtFull(a.data)}.`);
+  };
+}
+
+function abrirAvisos() {
+  const l = alertsList();
+  abrirFolha(`<h2>🔔 Avisos</h2>${l.length ? `<ul class="alist">${l.map(x => `<li>${x.txt}</li>`).join("")}</ul>` :
+    `<p class="note">Nada vencendo. Aqui aparecem prazos finais próximos ou vencidos e respostas "aguardando" atrasadas.</p>`}
+    <div class="btns"><button class="btn" id="fechar">Fechar</button></div>`);
+  document.getElementById("fechar").onclick = () => fecharFolha();
+}
+function abrirMenu() {
+  abrirFolha(`<h2>⋮ Menu</h2><div class="menu">
+    <button id="mSync">↻ Atualizar agora</button>
+    <button id="mArq">📂 Escolher outro arquivo do Drive</button>
+    <button id="mSair">🚪 Sair da conta Google neste celular</button>
+    <button id="mSobre">ℹ️ Sobre</button></div>
+    <p class="note">Arquivo: <b>${esc(fileName)}</b>${ultimaSync ? ` · última sincronização ${hhmm(ultimaSync)}` : ""}</p>
+    <div class="btns"><button class="btn" id="fechar">Fechar</button></div>`);
+  document.getElementById("fechar").onclick = () => fecharFolha();
+  document.getElementById("mSync").onclick = () => { fecharFolha(); if (!token) login(); else carregar().catch(e => setSync("err", e.message)); };
+  document.getElementById("mArq").onclick = () => { fecharFolha(); if (!token) { login(); return; } telaEscolherArquivo(false); };
+  document.getElementById("mSair").onclick = () => {
+    if (!confirm("Sair da conta Google neste celular? A cópia guardada continua aqui.")) return;
+    if (token && window.google) google.accounts.oauth2.revoke(token, () => {});
+    token = null; sessionStorage.removeItem("agenda-mobile-token"); fecharFolha(); telaEntrar();
+  };
+  document.getElementById("mSobre").onclick = () => {
+    abrirFolha(`<h2>ℹ️ Sobre</h2><p class="note">Versão para celular da sua Agenda de Atividades. Usa o mesmo <b>atividades.json</b> do computador, guardado no seu Google Drive. Se você mexer no celular e no computador quase ao mesmo tempo, as alterações dos dois são juntadas.</p>
+      <p class="note">Alterações de empreendimentos, cores, repetições e ajustes são feitas no computador.</p><div class="btns"><button class="btn" id="fechar">Fechar</button></div>`);
+    document.getElementById("fechar").onclick = () => fecharFolha();
+  };
+}
+
+/* ------------------------------ Eventos ------------------------------ */
+document.getElementById("prev").onclick = () => { view.dia = iso(addDays(new Date(view.dia + "T00:00"), -1)); render(); window.scrollTo(0, 0); };
+document.getElementById("next").onclick = () => { view.dia = iso(addDays(new Date(view.dia + "T00:00"), 1)); render(); window.scrollTo(0, 0); };
+document.getElementById("dayLabel").onclick = () => { view.dia = iso(today0()); render(); };
+document.getElementById("bell").onclick = abrirAvisos;
+document.getElementById("menu").onclick = abrirMenu;
+document.getElementById("fab").onclick = abrirNova;
+document.getElementById("projChips").onclick = e => { const c = e.target.closest(".chip"); if (c) { view.filtro = c.dataset.p; render(); } };
+document.getElementById("tabs").onclick = e => { const b = e.target.closest("button"); if (b) { view.aba = b.dataset.t; render(); window.scrollTo(0, 0); if (view.aba === "busca") setTimeout(() => { const q = document.getElementById("q"); if (q) q.focus(); }, 50); } };
+document.getElementById("main").addEventListener("click", e => {
+  if (e.target.id === "tgFeitas") { view.verFeitas = !view.verFeitas; render(); return; }
+  const row = e.target.closest(".row[data-id]"); if (!row) return;
+  if (row.dataset.hist) { snack("Este é o histórico do dia. Para mexer, use o dia de hoje."); return; }
+  const a = findTask(row.dataset.id); if (!a) return;
+  if (e.target.closest(".ck")) toggleFeita(a); else abrirAtividade(a.id);
+});
+document.getElementById("main").addEventListener("input", e => { if (e.target.id === "q") { buscaQ = e.target.value; renderBusca(document.getElementById("main")); } });
+// deslizar para o lado troca de dia
+let tx = null, ty = null;
+document.getElementById("main").addEventListener("touchstart", e => { if (view.aba !== "dia") return; tx = e.touches[0].clientX; ty = e.touches[0].clientY; }, { passive: true });
+document.getElementById("main").addEventListener("touchend", e => {
+  if (tx === null || view.aba !== "dia") return;
+  const dx = e.changedTouches[0].clientX - tx, dy = e.changedTouches[0].clientY - ty; tx = null;
+  if (Math.abs(dx) > 80 && Math.abs(dx) > Math.abs(dy) * 1.8) document.getElementById(dx < 0 ? "next" : "prev").click();
+}, { passive: true });
+// virou o dia com o app aberto
+let ultimoDia = iso(today0());
+setInterval(() => { const t = iso(today0()); if (t !== ultimoDia) { if (view.dia === ultimoDia) view.dia = t; ultimoDia = t; if (rollover()) salvar(); render(); } }, 60000);
+
+/* ------------------------------ Início ------------------------------ */
+(async function iniciar() {
+  try {
+    const c = JSON.parse(localStorage.getItem(CACHE));
+    if (c && c.db && (!c.fileId || c.fileId === fileId)) { db = c.db; baseText = c.baseText; version = c.version; pendente = !!c.pendente; }
+  } catch (e) {}
+  view.dia = iso(today0());
+  render();
+  if (!CONF.clientId || !CONF.apiKey || !CONF.projectNumber) { telaConfig(); return; }
+  if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+  if (!navigator.onLine) {
+    setSync("err", "Sem internet — mostrando a última cópia. O que você fizer vai para o Drive quando a conexão voltar.");
+    if (!db.atividades.length) { telaEntrar(); }
+    await new Promise(res => window.addEventListener("online", res, { once: true }));
+  }
+  await initAuth();
+  if (token) await depoisDoLogin();
+  else if (db.atividades.length && fileId) { setSync("err", "Toque em Entrar para sincronizar com o Drive.", "Entrar"); }
+  else telaEntrar();
+})();
+</script>
+</body>
+</html>
