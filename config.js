@@ -1,7 +1,7 @@
-// Cole aqui os 3 dados do Google Cloud (veja o passo a passo no README).
-// Estes dados NÃO são senhas: identificam o aplicativo para o Google e só funcionam neste endereço.
+// Dados do Google Cloud (projeto "Agenda 2026").
+// Estes dados NÃO são senhas: identificam o aplicativo para o Google e só funcionam em https://m4nek0s.github.io
 window.AGENDA_CONFIG = {
-  clientId: "COLE_AQUI_O_CLIENT_ID",          // termina em .apps.googleusercontent.com
-  apiKey: "COLE_AQUI_A_CHAVE_DE_API",          // começa com AIza
-  projectNumber: "COLE_AQUI_O_NUMERO_DO_PROJETO" // só números
+  clientId: "855903816728-p956l217ktnl487s6joisgo2mc2dm5an.apps.googleusercontent.com",
+  apiKey: "AIzaSyCUsVAvF-L7TI_QLWLf_7J95snSi2_L1lk",
+  projectNumber: "855903816728"
 };
