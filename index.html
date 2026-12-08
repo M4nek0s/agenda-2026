@@ -152,6 +152,7 @@
     <button class="ib" id="prev" aria-label="Dia anterior">‹</button>
     <div class="dt" id="dayLabel"></div>
     <button class="ib" id="next" aria-label="Próximo dia">›</button>
+    <button class="ib badge" id="mk" aria-label="Marcos">⚑</button>
     <button class="ib badge" id="bell" aria-label="Avisos">🔔</button>
     <button class="ib" id="menu" aria-label="Menu">⋮</button>
   </div>
@@ -181,7 +182,7 @@
    As regras (passar pendentes para o dia seguinte, repetições, espera, etc.)
    são as MESMAS do arquivo do computador: o bloco abaixo é copiado de lá.
    ========================================================================= */
-const APP_VERSAO = "V1.00.03";          // versão do aplicativo do celular (aparece no menu e no rodapé)
+const APP_VERSAO = "V1.00.04";          // versão do aplicativo do celular (aparece no menu e no rodapé)
 let db = { versao: 1, atividades: [] };
 let view = { dia: null, aba: "dia", filtro: "" };
 function visible(a) { return !view.filtro || a.projeto === view.filtro; }
@@ -193,7 +194,7 @@ const holidayCache = {};
 const PALETTE = ["#6fb3ff","#f39a2e","#5fc77a","#c792ea","#ef7aa8","#4fd1c5","#e5c07b","#ff6b6b",
                  "#9fa8da","#a3d977","#ffb3d1","#7fdbff","#d19a66","#b39ddb","#80cbc4","#fff59d"];
 let colorsChanged = false;
-const CFG_PADRAO = { avisoPrazo: 2, idadeLaranja: 7, idadeVermelha: 15 };
+const CFG_PADRAO = { avisoPrazo: 2, idadeLaranja: 7, idadeVermelha: 15, avisoMarco: 10 };
 const DIAS_CURTOS = ["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"];
 function iso(d) { return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; }
 function addDays(d, n) { const x = new Date(d); x.setDate(x.getDate() + n); return x; }
@@ -378,6 +379,7 @@ function rollover() {
     if (o && o.pedido) o.pedido = { ...o.pedido, quem: manter.aguardando.quem, ate: manter.aguardando.ate, espera: manter.id };
     changed = true;
   });
+  db.atividades.forEach(a => { if (a.tipo === "marco" && a.aviso === undefined) { a.aviso = 30; changed = true; } });
   [...db.atividades].forEach(a => {
     if (a.aguardando && !a.origem) {
       const w = a.aguardando;
@@ -420,6 +422,10 @@ function statusOf(a) {
 }
 function alertsList() {
   const t = iso(today0()), out = [];
+  marcosEmAviso(t).forEach(({ a, d, n }) => {
+    const nome = (a.projeto ? a.projeto + " — " : "") + a.titulo;
+    out.push({ id: a.id + ":mc:" + d, nivel: 2, txt: `⚑ <b>${esc(nome)}</b>: <span class="s">${faltamTxt(n)}</span> (${br(d)})`, plain: `⚑ ${nome}: ${faltamTxt(n)} (${br(d)})` });
+  });
   db.atividades.forEach(a => {
     if (a.feita || a.tipo === "marco") return;
     const nome = (a.projeto ? a.projeto + " — " : "") + a.titulo;
@@ -488,6 +494,33 @@ function ligarPrazoRapido(box, input, hojeIso) {
   input.addEventListener("change", () => { n = null; mostrar(); });
   mostrar();
 }
+function marcoData(a, t) {
+  t = t || iso(today0());
+  if (!a.anual || !a.data) return a.data;
+  const md = a.data.slice(5);
+  let y = +t.slice(0, 4);
+  const mk = yy => (md === "02-29" && new Date(yy, 1, 29).getMonth() !== 1) ? `${yy}-02-28` : `${yy}-${md}`;
+  if (mk(y) < t) y++;
+  return mk(y);
+}
+function marcoAviso(a) { return a.aviso === undefined || a.aviso === null ? cfg().avisoMarco : +a.aviso; }
+function marcosEmAviso(t) {
+  t = t || iso(today0());
+  return db.atividades.filter(a => a.tipo === "marco" && visible(a)).map(a => {
+    const d = marcoData(a, t);
+    return { a, d, n: d ? daysBetween(t, d) : -1 };
+  }).filter(x => x.n >= 0 && x.n <= marcoAviso(x.a)).sort((x, y) => x.n - y.n);
+}
+function marcosDoDia(key) {
+  return db.atividades.filter(a => a.tipo === "marco" && visible(a) && a.data &&
+    (a.anual ? key >= a.data && key.slice(5) === a.data.slice(5) : a.data === key));
+}
+function marcosFuturos(t) {
+  t = t || iso(today0());
+  return db.atividades.filter(a => a.tipo === "marco" && visible(a)).map(a => ({ a, d: marcoData(a, t) }))
+    .filter(x => x.d && x.d >= t).map(x => ({ ...x, n: daysBetween(t, x.d) })).sort((x, y) => x.d.localeCompare(y.d));
+}
+function faltamTxt(n) { return n === 0 ? "é hoje!" : n === 1 ? "amanhã" : `faltam ${n} dias`; }
 /* ---- fim das regras compartilhadas ---- */
 
 /* ------------------------- Configuração e login ------------------------- */
@@ -784,7 +817,8 @@ function pills(a, dayKey) {
   return out.length ? `<div class="l2">${out.join("")}</div>` : "";
 }
 function rowHtml(a, opts = {}) {
-  if (a.tipo === "marco") return `<div class="row marco" data-id="${a.id}"><span class="flag">⚑</span><div class="ct"><div class="l1">${tagHtml(a.projeto)}${esc(a.titulo)}</div>${pills(a)}</div></div>`;
+  if (a.tipo === "marco") return `<div class="row marco" data-id="${a.id}"><span class="flag">⚑</span><div class="ct"><div class="l1">${tagHtml(a.projeto)}${esc(a.titulo)}</div>` +
+    (opts.mc ? `<div class="l2"><span class="pill" style="background:var(--marco);color:#1b1206;font-weight:700">${faltamTxt(opts.mc.n)} · ${br(opts.mc.d)}${a.anual ? " 🔁" : ""}</span></div>` : pills(a)) + `</div></div>`;
   if (a.preview) return `<div class="row faded"><button class="ck" disabled style="border-style:dotted"></button><div class="ct"><div class="l1">${tagHtml(a.rec.projeto)}🔁 ${esc(a.rec.titulo)}</div><div class="l2"><span class="pill">${esc(ruleText(a.rec.regra))}</span></div></div></div>`;
   const cls = ["row", a.feita && "done", a.aguardando && !a.feita && "wait", a.foco && "foco", opts.faded && "faded", opts.hist && "hist"].filter(Boolean).join(" ");
   const titulo = opts.hl ? opts.hl(a.titulo) : esc(a.titulo);
@@ -810,6 +844,8 @@ function render() {
   // avisos e abas
   const al = alertsList(), bell = document.getElementById("bell");
   bell.innerHTML = "🔔" + (al.length ? `<span class="n ${al.some(x => x.nivel === 0) ? "late" : ""}">${al.length}</span>` : "");
+  const nm = marcosEmAviso().length;
+  document.getElementById("mk").innerHTML = `<span style="color:var(--marco)">⚑</span>` + (nm ? `<span class="n" style="background:var(--marco)">${nm}</span>` : "");
   const nw = db.atividades.filter(a => a.aguardando && !a.feita).length;
   document.getElementById("tabWait").innerHTML = "Aguardando" + (nw ? `<span class="n">${nw}</span>` : "");
   document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.t === view.aba));
@@ -824,8 +860,8 @@ function render() {
 function renderDia() {
   const t = iso(today0()), key = view.dia;
   const own = sortList(db.atividades.filter(a => a.data === key && visible(a)));
-  const marcos = own.filter(a => a.tipo === "marco");
-  let html = marcos.map(a => rowHtml(a)).join("");
+  // hoje: marcos chegando (período de aviso) com contagem regressiva; outros dias: os marcos daquele dia
+  let html = key === t ? marcosEmAviso(t).map(x => rowHtml(x.a, { mc: x })).join("") : marcosDoDia(key).map(a => rowHtml(a)).join("");
   if (key === t) {
     const tasks = own.filter(a => a.tipo !== "marco"), abertas = tasks.filter(a => !a.feita), feitas = tasks.filter(a => a.feita);
     html += `<div class="sum"><span>${abertas.length} pendente${abertas.length === 1 ? "" : "s"}</span><span>${feitas.length} de ${tasks.length} concluídas</span></div>`;
@@ -907,8 +943,9 @@ function abrirAtividade(id) {
     <div class="f" id="eNovoW" hidden>Nome do novo empreendimento<input id="eNovo"></div>
     <div class="two">
       <div class="f">${marco ? "Data" : "Agendada para"}<input id="eData" type="date" value="${a.data || t}"></div>
-      ${marco ? "" : `<div class="f">⏰ Prazo final<input id="ePrazo" type="date" value="${a.prazo || ""}"></div>`}
+      ${marco ? `<div class="f">Avisar (dias antes)<input id="eAviso" type="number" min="0" max="365" inputmode="numeric" value="${marcoAviso(a)}"></div>` : `<div class="f">⏰ Prazo final<input id="ePrazo" type="date" value="${a.prazo || ""}"></div>`}
     </div>
+    ${marco ? `<label class="tog"><input type="checkbox" id="eAnual" ${a.anual ? "checked" : ""}> 🔁 Repete todo ano</label>` : ""}
     ${marco || a.feita ? "" : `<label class="tog"><input type="checkbox" id="eFoco" ${a.foco ? "checked" : ""}> ⭐ No foco do dia</label>`}
     ${w ? `<div class="box"><h3>⏳ Aguardando resposta</h3>
         <div class="f">Quem responde<input id="wQuem" value="${esc(w.quem || "")}"></div>
@@ -956,6 +993,8 @@ function abrirAtividade(id) {
     }
     const pz = document.getElementById("ePrazo"); if (pz) { if (pz.value) a.prazo = pz.value; else delete a.prazo; }
     const fo = document.getElementById("eFoco"); if (fo) { if (fo.checked) a.foco = true; else delete a.foco; }
+    const av = document.getElementById("eAviso"); if (av) a.aviso = Math.max(0, Math.min(365, +av.value || 0));
+    const an = document.getElementById("eAnual"); if (an) { if (an.checked) a.anual = true; else delete a.anual; }
     if (ckAdd.value.trim()) parseChecklist(ckAdd.value).forEach(c => ck.push(c));
     if (ck.length) a.check = ck; else delete a.check;
     const ob = document.getElementById("eObs").value.trim(); if (ob) a.obs = ob; else delete a.obs;
@@ -1014,9 +1053,12 @@ function abrirNova() {
     <div class="f">📝 Observações<textarea id="nObs" rows="2"></textarea></div>
     <label class="tog"><input type="checkbox" id="nFoco"> ⭐ Colocar no foco do dia</label>
     <label class="tog"><input type="checkbox" id="nMarco"> ⚑ É um marco (evento, sem checkbox)</label>
+    <div id="nMarcoOpc" hidden><div class="f">Avisar quantos dias antes<input id="nAviso" type="number" min="0" max="365" inputmode="numeric" value="${cfg().avisoMarco}"></div>
+      <label class="tog"><input type="checkbox" id="nAnual"> 🔁 Repete todo ano</label></div>
     <div class="note" id="nErr" style="color:var(--late)"></div>
     <div class="btns"><button class="btn" id="nCancel">Cancelar</button><button class="btn pri" id="nOk">Adicionar</button></div>`);
   ligarNovoProj("nProj", "nNovoW");
+  document.getElementById("nMarco").onchange = e => { document.getElementById("nMarcoOpc").hidden = !e.target.checked; };
   setTimeout(() => { const x = document.getElementById("nTit"); if (x && !sheet.hidden) x.focus(); }, 120);
   document.getElementById("nCancel").onclick = () => fecharFolha();
   document.getElementById("nOk").onclick = () => {
@@ -1025,7 +1067,11 @@ function abrirNova() {
     const p = lerProj("nProj", "nNovo"), marco = document.getElementById("nMarco").checked;
     const a = { id: uid(), titulo: tit, data: data || t, feita: false, criadaEm: Date.now() };
     if (p) a.projeto = p;
-    if (marco) a.tipo = "marco";
+    if (marco) {
+      a.tipo = "marco";
+      a.aviso = Math.max(0, Math.min(365, +document.getElementById("nAviso").value || 0));
+      if (document.getElementById("nAnual").checked) a.anual = true;
+    }
     else {
       const pz = document.getElementById("nPrazo").value; if (pz) a.prazo = pz;
       if (document.getElementById("nFoco").checked) a.foco = true;
@@ -1036,6 +1082,16 @@ function abrirNova() {
   };
 }
 
+function abrirMarcos() {
+  const l = marcosFuturos();
+  abrirFolha(`<h2>⚑ Próximos marcos</h2><p class="note">Cada marco aparece no topo de hoje e no 🔔 a partir do aviso escolhido. Toque para editar.</p>` +
+    (l.length ? l.map(({ a, d, n }) => `<div class="row marco" data-mk="${a.id}"><span class="flag">⚑</span><div class="ct"><div class="l1">${tagHtml(a.projeto)}${esc(a.titulo)}${a.anual ? " 🔁" : ""}</div>
+      <div class="l2"><span class="pill" ${n <= marcoAviso(a) ? 'style="background:var(--marco);color:#1b1206;font-weight:700"' : ""}>${fmtFull(d)} · ${faltamTxt(n)}</span><span class="pill">aviso ${marcoAviso(a)} dia(s) antes</span></div></div></div>`).join("")
+      : `<p class="note">Nenhum marco futuro. Toque em <b>+</b> e marque "⚑ É um marco".</p>`) +
+    `<div class="btns"><button class="btn" id="fechar">Fechar</button></div>`);
+  document.getElementById("fechar").onclick = () => fecharFolha();
+  sh.querySelectorAll("[data-mk]").forEach(r => r.onclick = () => { fecharFolha(); setTimeout(() => abrirAtividade(r.dataset.mk), 50); });
+}
 function abrirAvisos() {
   const l = alertsList();
   abrirFolha(`<h2>🔔 Avisos</h2>${l.length ? `<ul class="alist">${l.map(x => `<li>${x.txt}</li>`).join("")}</ul>` :
@@ -1072,6 +1128,7 @@ document.getElementById("prev").onclick = () => { view.dia = iso(addDays(new Dat
 document.getElementById("next").onclick = () => { view.dia = iso(addDays(new Date(view.dia + "T00:00"), 1)); render(); window.scrollTo(0, 0); };
 document.getElementById("dayLabel").onclick = () => { view.dia = iso(today0()); render(); };
 document.getElementById("bell").onclick = abrirAvisos;
+document.getElementById("mk").onclick = abrirMarcos;
 document.getElementById("menu").onclick = abrirMenu;
 document.getElementById("fab").onclick = abrirNova;
 document.getElementById("projChips").onclick = e => { const c = e.target.closest(".chip"); if (c) { view.filtro = c.dataset.p; render(); } };
