@@ -182,7 +182,7 @@
    As regras (passar pendentes para o dia seguinte, repetições, espera, etc.)
    são as MESMAS do arquivo do computador: o bloco abaixo é copiado de lá.
    ========================================================================= */
-const APP_VERSAO = "V1.00.04";          // versão do aplicativo do celular (aparece no menu e no rodapé)
+const APP_VERSAO = "V1.00.06";          // versão do aplicativo do celular (aparece no menu e no rodapé)
 let db = { versao: 1, atividades: [] };
 let view = { dia: null, aba: "dia", filtro: "" };
 function visible(a) { return !view.filtro || a.projeto === view.filtro; }
@@ -813,6 +813,7 @@ function pills(a, dayKey) {
     out.push(`<span class="pill ${late ? "wl" : "w"}">⏳ ${esc(w.quem || "resposta")}${w.ate ? (late ? ` · era p/ ${br(w.ate)}` : ` · até ${br(w.ate)}`) : ""}</span>`);
   }
   if (a.pedido && a.feita) out.push(`<span class="pill">pedido a ${esc(a.pedido.quem || "—")} · até ${br(a.pedido.ate)}</span>`);
+  if (a.anexos && a.anexos.length) out.push(`<span class="pill" style="color:#7fdbff">📎 ${a.anexos.length}</span>`);
   if (a.obs) out.push(`<span class="pill obs">📝</span>`);
   return out.length ? `<div class="l2">${out.join("")}</div>` : "";
 }
@@ -956,6 +957,8 @@ function abrirAtividade(id) {
     ${filho ? `<div class="box"><h3>📨 Pedido feito</h3><div class="note">Aguardando <b>${esc(filho.aguardando.quem || "resposta")}</b> até ${fmtFull(filho.aguardando.ate)}.</div><button class="btn sm" id="verFilho">Abrir a espera ⏳</button></div>` : ""}
     <div class="box"><h3>☑ Checklist <span id="ckN"></span></h3><ul class="ckl" id="ckL"></ul>
       <div class="f" style="margin:8px 0 0"><textarea id="ckAdd" rows="1" placeholder="Adicionar itens (um por linha, pode colar uma lista)"></textarea></div></div>
+    ${a.anexos && a.anexos.length ? `<div class="box"><h3>📎 Anexos (${a.anexos.length})</h3>${a.anexos.map(x => `<div class="note" style="margin:2px 0">• ${esc(x.nome)}</div>`).join("")}
+      <div class="note">Por enquanto, os anexos abrem no computador.</div></div>` : ""}
     <div class="f">📝 Observações<textarea id="eObs" rows="3">${esc(a.obs || "")}</textarea></div>
     ${r ? `<p class="note">🔁 Esta atividade se repete: ${esc(ruleText(r.regra))}. A repetição é alterada no computador.</p>` : ""}
     ${!marco && !a.feita && !w ? `<div class="btns"><button class="btn wt" id="pedir">⏳ Fiz o pedido — aguardar resposta</button></div>
