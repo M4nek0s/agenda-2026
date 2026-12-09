@@ -182,7 +182,7 @@
    As regras (passar pendentes para o dia seguinte, repetições, espera, etc.)
    são as MESMAS do arquivo do computador: o bloco abaixo é copiado de lá.
    ========================================================================= */
-const APP_VERSAO = "V1.00.06";          // versão do aplicativo do celular (aparece no menu e no rodapé)
+const APP_VERSAO = "V1.00.07";          // versão do aplicativo do celular (aparece no menu e no rodapé)
 let db = { versao: 1, atividades: [] };
 let view = { dia: null, aba: "dia", filtro: "" };
 function visible(a) { return !view.filtro || a.projeto === view.filtro; }
@@ -380,6 +380,12 @@ function rollover() {
     changed = true;
   });
   db.atividades.forEach(a => { if (a.tipo === "marco" && a.aviso === undefined) { a.aviso = 30; changed = true; } });
+  // "aguardando resposta" começa no mesmo dia do pedido (antes começava no dia seguinte)
+  db.atividades.forEach(a => {
+    if (a.aguardando && a.origem && !a.feita && a.aguardando.desde && a.data > t && a.data === iso(addDays(new Date(a.aguardando.desde + "T00:00"), 1))) {
+      a.data = a.aguardando.desde; changed = true;
+    }
+  });
   [...db.atividades].forEach(a => {
     if (a.aguardando && !a.origem) {
       const w = a.aguardando;
@@ -387,7 +393,7 @@ function rollover() {
       a.pedido = { quem: w.quem, ate };
       delete a.aguardando;
       if (!a.feita) {
-        const n = { id: uid(), titulo: a.titulo, data: iso(addDays(new Date(w.desde + "T00:00"), 1)), feita: false,
+        const n = { id: uid(), titulo: a.titulo, data: w.desde, feita: false,
                     criadaEm: Date.now(), aguardando: { quem: w.quem, desde: w.desde, ate }, origem: a.id };
         if (a.projeto) n.projeto = a.projeto;
         a.pedido.espera = n.id;
@@ -966,7 +972,7 @@ function abrirAtividade(id) {
         <div class="f" style="margin-bottom:4px">Resposta até<input id="pAte" type="date" value="${addBusinessDays(t, 3)}"></div>
         <div id="pQuick">${prazoRapidoHtml("qb")}</div>
         <datalist id="pessoas">${[...new Set(db.atividades.map(x => x.aguardando && x.aguardando.quem).filter(Boolean))].map(p => `<option value="${esc(p)}">`).join("")}</datalist>
-        <div class="note">Esta atividade fica concluída hoje e uma atividade "⏳ aguardando resposta" aparece a partir de amanhã, até você concluí-la.</div>
+        <div class="note">Esta atividade fica concluída hoje e uma atividade "⏳ aguardando resposta" aparece já hoje, até você concluí-la (se responderem hoje, conclua hoje mesmo).</div>
         <button class="btn pri" id="pOk" style="width:100%">Confirmar pedido</button></div>` : ""}
     <div class="btns"><button class="btn" id="eCancel">Cancelar</button><button class="btn pri" id="eSave">Salvar</button></div>
     <div class="btns"><button class="btn dang" id="eDel">Excluir</button>${!marco ? `<button class="btn" id="eTgl">${a.feita ? "Desmarcar" : "✓ Concluir"}</button>` : ""}</div>`);
@@ -1031,14 +1037,14 @@ function abrirAtividade(id) {
       const q = document.getElementById("pQuem").value.trim(), ate = document.getElementById("pAte").value || addBusinessDays(t, 3);
       act(() => {
         aplicarCampos();
-        const n = { id: uid(), titulo: a.titulo, data: iso(addDays(today0(), 1)), feita: false, criadaEm: Date.now(),
+        const n = { id: uid(), titulo: a.titulo, data: t, feita: false, criadaEm: Date.now(),
                     aguardando: { quem: q, desde: t, ate }, origem: a.id };
         if (a.projeto) n.projeto = a.projeto;
         a.feita = true; delete a.foco; a.concluidaEm = new Date().toISOString();
         if (a.data !== t) { a.data = t; delete a.dataOriginal; }
         a.pedido = { quem: q, ate, espera: n.id };
         db.atividades.push(n);
-      }, "Pedido registrado. Aguardando resposta a partir de amanhã.");
+      }, "Pedido registrado. Aguardando resposta já a partir de hoje.");
       fecharFolha();
     };
   }
