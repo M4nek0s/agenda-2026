@@ -203,7 +203,7 @@
    As regras (passar pendentes para o dia seguinte, repetições, espera, etc.)
    são as MESMAS do arquivo do computador: o bloco abaixo é copiado de lá.
    ========================================================================= */
-const APP_VERSAO = "V1.00.10";          // versão do aplicativo do celular (aparece no menu e no rodapé)
+const APP_VERSAO = "V1.00.11";          // versão do aplicativo do celular (aparece no menu e no rodapé)
 let db = { versao: 1, atividades: [] };
 let view = { dia: null, aba: "dia", filtro: "" };
 function visible(a) { return !view.filtro || a.projeto === view.filtro; }
@@ -218,6 +218,31 @@ let colorsChanged = false;
 const CFG_PADRAO = { avisoPrazo: 2, idadeLaranja: 7, idadeVermelha: 15, avisoMarco: 10 };
 const DIAS_CURTOS = ["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"];
 const DIA_SEM = ["dom.", "seg.", "ter.", "qua.", "qui.", "sex.", "sáb."];
+const BR_VINC = [
+  { v: "alvara", nome: "Alvará de construção", tipo: "doc", linha: "Alvará de construção", titulo: "Tirar o Alvará de Construção", kw: ["alvara"] },
+  { v: "registro", nome: "Registro de incorporação", tipo: "doc", linha: "Registro de incorporação", campo: ["registro", "Data do registro da incorporação"], titulo: "Registrar a incorporação", kw: ["registro de incorporacao", "registro da incorporacao", "memorial de incorporacao"] },
+  { v: "bombeiros", nome: "Projeto aprovado nos Bombeiros", tipo: "doc", linha: "Projeto aprovado – Bombeiros", titulo: "Aprovar o projeto nos Bombeiros", kw: ["bombeiro", "bombeiros", "ppci", "psci"] },
+  { v: "aeo", nome: "AEO", tipo: "doc", linha: "AEO – Autorização Ambiental para Execução de Obras", titulo: "Tirar a AEO (autorização ambiental)", kw: ["aeo", "autorizacao ambiental"] },
+  { v: "pgrcc", nome: "PGRCC", tipo: "doc", linha: "PGRCC – Plano de Gerenciamento de Resíduos", titulo: "Aprovar o PGRCC", kw: ["pgrcc"] },
+  { v: "copel", nome: "Viabilidade COPEL", tipo: "doc", linha: "Viabilidade COPEL", titulo: "Pedir a viabilidade da COPEL", kw: ["copel"] },
+  { v: "sanepar", nome: "Viabilidade SANEPAR", tipo: "doc", linha: "Viabilidade SANEPAR", titulo: "Pedir a viabilidade da SANEPAR", kw: ["sanepar"] },
+  { v: "rap", nome: "RAP / PGT / EIV", tipo: "doc", linha: "RAP / PGT / EIV (se exigido)", titulo: "Aprovar o RAP / PGT / EIV", kw: ["rap", "pgt", "eiv"] },
+  { v: "cno", nome: "CNO", tipo: "doc", linha: "CNO – Cadastro Nacional de Obras (Receita)", titulo: "Fazer o CNO na Receita Federal", kw: ["cno", "cadastro nacional de obras"] },
+  { v: "habite", nome: "Habite-se / CVCO", tipo: "doc", linha: "Habite-se / CVCO", campo: ["prazos", "Habite-se / CVCO"], titulo: "Tirar o Habite-se (CVCO)", kw: ["habite se", "habitese", "cvco"] },
+  { v: "afetacao", nome: "Patrimônio de afetação", tipo: "evento", campo: ["registro", "Patrimônio de afetação (averbação / data)"], titulo: "Averbar o patrimônio de afetação", kw: ["afetacao"] },
+  { v: "convencao", nome: "Convenção de condomínio", tipo: "evento", campo: ["registro", "Convenção de condomínio"], titulo: "Registrar a convenção de condomínio", kw: ["convencao"] },
+  { v: "lancamento", nome: "Lançamento", tipo: "evento", campo: ["prazos", "Lançamento"], titulo: "Lançamento do empreendimento", kw: ["lancamento"] },
+  { v: "inicio", nome: "Início da obra", tipo: "evento", campo: ["prazos", "Início da obra"], titulo: "Início da obra", kw: ["inicio da obra", "inicio de obra", "inicio das obras"] },
+  { v: "averbacao", nome: "Averbação da construção", tipo: "evento", campo: ["prazos", "Averbação da construção"], titulo: "Averbar a construção", kw: ["averbacao da construcao", "averbar a construcao", "averbacao de construcao"] },
+  { v: "individualizacao", nome: "Individualização das matrículas", tipo: "evento", campo: ["prazos", "Individualização das matrículas"], titulo: "Individualizar as matrículas", kw: ["individualizacao", "individualizar"] },
+  { v: "instalacao", nome: "Instalação do condomínio", tipo: "evento", campo: ["prazos", "Instalação do condomínio"], titulo: "Instalar o condomínio (assembleia)", kw: ["instalacao do condominio", "assembleia de instalacao"] },
+  { v: "contrato", nome: "Contrato de financiamento", tipo: "numero", campo: ["financiamento", "Nº do contrato"], titulo: "Assinar o contrato de financiamento", kw: ["contrato de financiamento"] },
+  { v: "seg-re", nome: "Seguro de Risco de Engenharia", tipo: "seguro", linha: "Risco de engenharia", titulo: "Contratar o seguro de Risco de Engenharia", kw: ["risco de engenharia"] },
+  { v: "seg-gt", nome: "Seguro Garantia de Término de Obra", tipo: "seguro", linha: "Garantia de término de obra", titulo: "Contratar o seguro Garantia de Término de Obra", kw: ["garantia de termino", "seguro garantia"] },
+  { v: "seg-rc", nome: "Seguro de Responsabilidade Civil", tipo: "seguro", linha: "Responsabilidade civil", titulo: "Contratar o seguro de Responsabilidade Civil", kw: ["responsabilidade civil"] },
+  { v: "endosso", nome: "Endosso de seguro", tipo: "endosso", titulo: "Endosso do seguro", kw: ["endosso"] }
+];
+const brDD = isoD => isoD ? fmtFull(isoD) : "";
 function iso(d) { return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; }
 function addDays(d, n) { const x = new Date(d); x.setDate(x.getDate() + n); return x; }
 function today0() { const d = new Date(); d.setHours(0,0,0,0); return d; }
@@ -651,6 +676,124 @@ function brProgresso(b) {
   });
   return { tot, ok, pct: tot ? Math.round(ok / tot * 100) : 0 };
 }
+function brSlug(t) { return norm(t).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "x"; }
+function brData(v) {
+  let m = String(v || "").match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  if (m) return `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+  m = String(v || "").match(/(\d{4})-(\d{2})-(\d{2})/);
+  return m ? `${m[1]}-${m[2]}-${m[3]}` : "";
+}
+function brSincronizarMarcos(k, b) {
+  const sec = (b.secoes || []).find(s => s.id === "prazos" && s.tipo === "campos"); if (!sec) return 0;
+  const t = iso(today0()); let n = 0;
+  const contr = sec.campos.find(c => c.id === "f-entrega-contratual"), tol = sec.campos.find(c => c.id === "f-entrega-com-tolerancia-180-dias");
+  const mais180 = d => fmtFull(iso(addDays(new Date(d + "T00:00"), 180)));
+  if (contr && tol && brData(contr.v)) {
+    const antiga = db.atividades.find(a => a.brMarco === k + "|" + contr.id);       // a tolerância calculada antes acompanha a nova data
+    if (!String(tol.v).trim() || (antiga && String(tol.v).trim() === mais180(antiga.data))) tol.v = mais180(brData(contr.v));
+  }
+  sec.campos.forEach(c => {
+    const chave = k + "|" + c.id, d = brData(c.v);
+    const m = db.atividades.find(a => a.brMarco === chave);
+    if (d && m) { if (m.data !== d || m.titulo !== c.r) { m.data = d; m.titulo = c.r; n++; } }
+    else if (d && d >= t) { db.atividades.push({ id: uid(), titulo: c.r, tipo: "marco", projeto: k, data: d, feita: false, aviso: cfg().avisoMarco, brMarco: chave, criadaEm: Date.now() }); n++; }
+    else if (!d && m) { db.atividades = db.atividades.filter(a => a !== m); n++; }
+  });
+  return n;
+}
+function vincDef(v) { return BR_VINC.find(d => d.v === v) || null; }
+function vincNorm(t) { return " " + norm(t).replace(/[^a-z0-9]+/g, " ").trim() + " "; }
+function brSecao(b, id, tipo) { return ((b && b.secoes) || []).find(s => s.id === id && (!tipo || s.tipo === tipo)) || null; }
+function brAcharCampo(b, par) {
+  const s = brSecao(b, par[0], "campos"); if (!s) return null;
+  return s.campos.find(c => c.id === "f-" + brSlug(par[1])) || s.campos.find(c => norm(c.r) === norm(par[1])) || null;
+}
+function brCol(s, rotulo) {
+  const id = "k-" + brSlug(rotulo); let j = (s.cids || []).indexOf(id);
+  if (j < 0) j = s.colunas.findIndex(c => norm(c) === norm(rotulo));
+  return j;
+}
+function brLinhas(s, rotulo) { return s ? s.linhas.map((l, i) => ({ l, i })).filter(x => norm(x.l[0] || "") === norm(rotulo)) : []; }
+function vincPreenchido(k, d) {
+  const b = (db.briefings || {})[k]; if (!b || !d) return false;
+  if (d.tipo === "doc") { const s = brSecao(b, "aprovacoes", "tabela"); const x = brLinhas(s, d.linha)[0], j = s ? brCol(s, "Número / protocolo") : -1; return !!(x && j >= 0 && String(x.l[j] || "").trim()); }
+  if (d.tipo === "seguro") { const s = brSecao(b, "seguros", "tabela"), j = s ? brCol(s, "Nº da apólice") : -1; const ls = brLinhas(s, d.linha); return ls.length > 0 && ls.every(x => j >= 0 && String(x.l[j] || "").trim()); }
+  if (d.tipo === "endosso") return false;
+  const c = brAcharCampo(b, d.campo); return !!(c && String(c.v).trim());
+}
+function vincAberta(k, v, exceto) { return db.atividades.find(a => a.brVinc && a.brVinc.k === k && a.brVinc.v === v && !a.feita && a.id !== exceto) || null; }
+function segurosComApolice(k) {
+  const b = (db.briefings || {})[k], s = brSecao(b, "seguros", "tabela"); if (!s) return [];
+  const j = brCol(s, "Nº da apólice"), vistos = new Set();
+  return s.linhas.filter(l => j >= 0 && String(l[j] || "").trim()).map(l => ({ tipo: l[0] || "", apolice: l[j] })).filter(x => !vistos.has(x.apolice) && vistos.add(x.apolice));
+}
+function sugerirVinculo(a) {
+  if (!a || a.brVinc || a.tipo === "marco" || !a.projeto || !(db.briefings || {})[a.projeto]) return null;
+  const t = vincNorm(a.titulo);
+  const d = BR_VINC.find(x => x.kw.some(k => t.includes(vincNorm(k))));
+  if (!d) return null;
+  if (d.tipo === "endosso") return segurosComApolice(a.projeto).length ? d : null;
+  if (vincPreenchido(a.projeto, d) || vincAberta(a.projeto, d.v, a.id)) return null;
+  return d;
+}
+function aplicarVinculo(k, d, vals) {
+  const b = (db.briefings || {})[k]; if (!b || !d) return "";
+  const vazio = x => !String(x || "").trim(), auto = x => vazio(x) || /^(protocolado|pedido feito|pedido em)/i.test(String(x).trim());
+  const data = brDD(vals.data || iso(today0()));
+  let feito = "";
+  if (d.tipo === "doc") {
+    const s = brSecao(b, "aprovacoes", "tabela");
+    if (s) {
+      let x = brLinhas(s, d.linha)[0];
+      if (!x) { s.linhas.push(s.colunas.map((_, j) => j === 0 ? d.linha : "")); x = { l: s.linhas[s.linhas.length - 1] }; }
+      const jN = brCol(s, "Número / protocolo"), jD = brCol(s, "Data"), jV = brCol(s, "Validade"), jS = brCol(s, "Situação");
+      if (jN >= 0 && vals.num && vazio(x.l[jN])) x.l[jN] = vals.num;
+      if (jD >= 0 && vazio(x.l[jD])) x.l[jD] = data;
+      if (jV >= 0 && vals.validade && vazio(x.l[jV])) x.l[jV] = vals.validade;
+      if (jS >= 0 && auto(x.l[jS])) x.l[jS] = "Emitido / concluído";
+      feito = `${d.nome}${vals.num ? " nº " + vals.num : ""} em ${data}`;
+    }
+    if (d.campo) { const c = brAcharCampo(b, d.campo); if (c && vazio(c.v)) c.v = data; }
+  } else if (d.tipo === "evento") {
+    const c = brAcharCampo(b, d.campo); if (c && vazio(c.v)) { c.v = data; feito = `${c.r}: ${data}`; }
+  } else if (d.tipo === "numero") {
+    const c = brAcharCampo(b, d.campo); if (c && vazio(c.v) && vals.num) { c.v = vals.num; feito = `${c.r}: ${vals.num}`; }
+  } else if (d.tipo === "seguro" || d.tipo === "endosso") {
+    const s = brSecao(b, "seguros", "tabela"); if (!s) return "";
+    const J = r => brCol(s, r), jA = J("Nº da apólice"), jS = J("Seguradora"), jV = J("Vigência"), jE = J("Endosso"), jM = J("Motivo do endosso"), jNE = J("Nº do endosso");
+    if (d.tipo === "seguro") {
+      let x = brLinhas(s, d.linha).find(y => jA >= 0 && vazio(y.l[jA]));
+      if (!x) { s.linhas.push(s.colunas.map((_, j) => j === 0 ? d.linha : "")); x = { l: s.linhas[s.linhas.length - 1] }; }
+      if (jA >= 0 && vals.num) x.l[jA] = vals.num;
+      if (jS >= 0 && vals.seguradora) x.l[jS] = vals.seguradora;
+      if (jV >= 0 && vals.vigencia) x.l[jV] = vals.vigencia;
+      feito = `${d.linha}${vals.num ? " – apólice " + vals.num : ""}`;
+    } else {
+      const ix = s.linhas.map((l, i) => i).filter(i => jA >= 0 && String(s.linhas[i][jA] || "").trim() === String(vals.apolice || "").trim());
+      const base = ix.length ? s.linhas[ix[0]] : s.colunas.map(() => "");
+      const nova = s.colunas.map((_, j) => [0, jA, jS, jV].includes(j) ? base[j] || "" : "");
+      if (jE >= 0) nova[jE] = data; if (jM >= 0) nova[jM] = vals.motivo || ""; if (jNE >= 0) nova[jNE] = vals.numEnd || "";
+      s.linhas.splice(ix.length ? ix[ix.length - 1] + 1 : s.linhas.length, 0, nova);   // cada endosso é uma linha nova, logo abaixo da apólice
+      feito = `Endosso${vals.numEnd ? " nº " + vals.numEnd : ""} da apólice ${vals.apolice || ""} em ${data}`;
+    }
+  }
+  if (feito) { b.upd = new Date().toISOString(); brSincronizarMarcos(k, b); }
+  return feito;
+}
+function vincPedido(k, d, prot, quem) {
+  const b = (db.briefings || {})[k]; if (!b || !d || d.tipo !== "doc") return;
+  const s = brSecao(b, "aprovacoes", "tabela"); if (!s) return;
+  const x = brLinhas(s, d.linha)[0], jS = brCol(s, "Situação"); if (!x || jS < 0) return;
+  const atual = String(x.l[jS] || "").trim();
+  if (atual && !/^(protocolado|pedido em)/i.test(atual)) return;          // nunca sobrescreve o que foi digitado
+  x.l[jS] = `${prot ? "Protocolado" : "Pedido feito"} em ${fmtFull(iso(today0()))}${prot ? ` (prot. ${prot})` : ""}${quem ? ` — aguardando ${quem}` : ""}`;
+  b.upd = new Date().toISOString();
+}
+function vincStatus(k, v) {
+  const a = vincAberta(k, v); if (!a) return "";
+  if (a.aguardando) return `⏳ aguardando ${a.aguardando.quem || "resposta"} desde ${br(a.aguardando.desde)}`;
+  return `🔗 em andamento desde ${br(startDate(a))}`;
+}
 /* ---- fim das regras compartilhadas ---- */
 
 /* ------------------------- Configuração e login ------------------------- */
@@ -923,6 +1066,34 @@ function toggleFeita(a) {
       delete a.pedido;
     }
   }, a.feita ? "Desmarcada." : "Concluída ✓");
+  if (a.feita) vincAoConcluirCel(a);
+}
+// 📒 atividade vinculada ao briefing: pergunta os dados ao concluir (tudo opcional)
+function vincAoConcluirCel(a) {
+  if (!a.brVinc) return;
+  const k = a.brVinc.k, d = vincDef(a.brVinc.v); if (!d || !(db.briefings || {})[k]) return;
+  if (vincPreenchido(k, d)) { snack(`📒 O briefing de ${k} já tem ${d.nome} — mantido.`); return; }
+  const hoje = iso(today0()), f = (id, rot, extra = "") => `<div class="f">${rot}<input id="${id}" ${extra}></div>`;
+  let campos = "";
+  if (d.tipo === "doc") campos = f("vcNum", "Número do documento", `placeholder="opcional"`) + f("vcData", "Data de emissão", `type="date" value="${hoje}"`) + f("vcVal", "Validade", `placeholder="opcional"`);
+  else if (d.tipo === "evento") campos = f("vcData", "Data", `type="date" value="${hoje}"`);
+  else if (d.tipo === "numero") campos = f("vcNum", "Número", `placeholder="opcional"`);
+  else if (d.tipo === "seguro") campos = f("vcNum", "Nº da apólice") + f("vcSeg", "Seguradora", `placeholder="opcional"`) + f("vcVig", "Vigência", `placeholder="opcional"`);
+  else campos = `<div class="f">Apólice<select id="vcAp">${segurosComApolice(k).map(x => `<option value="${esc(x.apolice)}">${esc(x.tipo)} · ${esc(x.apolice)}</option>`).join("")}</select></div>` +
+    f("vcData", "Data do endosso", `type="date" value="${hoje}"`) + f("vcMot", "Motivo do endosso", `placeholder="opcional"`) + f("vcNE", "Nº do endosso", `placeholder="opcional"`);
+  setTimeout(() => {
+    abrirFolha(`<h2>📒 ${esc(d.nome)}</h2><p class="note">${tagHtml(k)} Atividade concluída. Preencha o que tiver para o briefing — tudo é opcional.</p>${campos}
+      <div class="btns"><button class="btn" id="vcPular">Pular</button><button class="btn pri" id="vcOk">Salvar no briefing</button></div>`);
+    const val = id => { const el = document.getElementById(id); return el ? el.value.trim() : ""; };
+    document.getElementById("vcPular").onclick = () => { fecharFolha(); snack(`📒 ${d.nome} continua "a preencher" no briefing.`); };
+    document.getElementById("vcOk").onclick = () => {
+      const vals = { num: val("vcNum"), data: val("vcData"), validade: val("vcVal"), seguradora: val("vcSeg"), vigencia: val("vcVig"), apolice: val("vcAp"), motivo: val("vcMot"), numEnd: val("vcNE") };
+      fecharFolha();
+      let feito = "";
+      act(() => { feito = aplicarVinculo(k, d, vals); });
+      snack(feito ? `📒 Briefing atualizado: ${feito}` : "Nada foi preenchido no briefing.");
+    };
+  }, 80);
 }
 
 /* ------------------------------ Desenho ------------------------------ */
@@ -936,6 +1107,7 @@ function pills(a, dayKey) {
     const d = daysBetween(a.dataOriginal, t);
     out.push(`<span class="pill ${d >= c.idadeVermelha ? "a3" : d >= c.idadeLaranja ? "a2" : "a1"}">↻ ${d}d</span>`);
   }
+  if (a.brVinc && !a.feita) out.push(`<span class="pill" title="Vinculada ao briefing">📒</span>`);
   if (a.prazo && !a.feita) { const p = prazoInfo(a); out.push(`<span class="pill ${p.lvl}">⏰ ${br(a.prazo)} · ${p.txt}</span>`); }
   if (a.check && a.check.length) { const ok = a.check.filter(x => x.ok).length; out.push(`<span class="pill ${ok === a.check.length ? "ok" : ""}">☑ ${ok}/${a.check.length}</span>`); }
   if (a.aguardando && !a.feita) {
@@ -1098,6 +1270,7 @@ function abrirAtividade(id) {
       <div class="box" id="pedirBox" hidden><div class="f">Quem precisa responder<input id="pQuem" list="pessoas" placeholder="Ex.: Caixa"></div>
         <div class="f" style="margin-bottom:4px">Resposta até<input id="pAte" type="date" value="${addBusinessDays(t, 3)}"></div>
         <div id="pQuick">${prazoRapidoHtml("qb")}</div>
+        ${a.brVinc && (vincDef(a.brVinc.v) || {}).tipo === "doc" ? `<div class="f" style="margin-top:8px">📒 Nº do protocolo (opcional)<input id="pProt"></div>` : ""}
         <datalist id="pessoas">${[...new Set(db.atividades.map(x => x.aguardando && x.aguardando.quem).filter(Boolean))].map(p => `<option value="${esc(p)}">`).join("")}</datalist>
         <div class="note">Esta atividade fica concluída hoje e uma atividade "⏳ aguardando resposta" aparece já hoje, até você concluí-la (se responderem hoje, conclua hoje mesmo).</div>
         <button class="btn pri" id="pOk" style="width:100%">Confirmar pedido</button></div>` : ""}
@@ -1172,6 +1345,7 @@ function abrirAtividade(id) {
         a.feita = true; delete a.foco; a.concluidaEm = new Date().toISOString();
         if (a.data !== t) { a.data = t; delete a.dataOriginal; }
         a.pedido = { quem: q, ate, espera: n.id };
+        if (a.brVinc) { n.brVinc = { ...a.brVinc }; const pr = document.getElementById("pProt"); vincPedido(a.brVinc.k, vincDef(a.brVinc.v), pr ? pr.value.trim() : "", q); }
         db.atividades.push(n);
       }, "Pedido registrado. Aguardando resposta já a partir de hoje.");
       fecharFolha();
@@ -1217,6 +1391,8 @@ function abrirNova() {
     const ob = document.getElementById("nObs").value.trim(); if (ob) a.obs = ob;
     fecharFolha();
     act(() => { db.atividades.push(a); if (p) colorOf(p); }, a.data === t ? "Atividade adicionada a hoje." : `Agendada para ${fmtFull(a.data)}.`);
+    const sv = sugerirVinculo(a);
+    if (sv) snack(`📒 Vincular ao ${sv.nome} do briefing de ${a.projeto}?`, "Vincular", () => { const x = findTask(a.id); if (x) act(() => { x.brVinc = { k: a.projeto, v: sv.v }; }, "📒 Vinculada: ao concluir, o app pergunta os dados para o briefing."); });
   };
 }
 
