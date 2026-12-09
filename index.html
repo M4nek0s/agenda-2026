@@ -203,7 +203,7 @@
    As regras (passar pendentes para o dia seguinte, repetições, espera, etc.)
    são as MESMAS do arquivo do computador: o bloco abaixo é copiado de lá.
    ========================================================================= */
-const APP_VERSAO = "V1.00.11";          // versão do aplicativo do celular (aparece no menu e no rodapé)
+const APP_VERSAO = "V1.00.12";          // versão do aplicativo do celular (aparece no menu e no rodapé)
 let db = { versao: 1, atividades: [] };
 let view = { dia: null, aba: "dia", filtro: "" };
 function visible(a) { return !view.filtro || a.projeto === view.filtro; }
@@ -408,6 +408,17 @@ function mergeDb(base, local, remoto) {
   else if (nr === nb || nr === nl) m.notas = local.notas;
   else m.notas = { texto: ((local.notas || {}).texto || "") + "\n\n——— texto que veio do outro aparelho ———\n" + ((remoto.notas || {}).texto || ""), upd: new Date().toISOString() };
   if (!m.notas) delete m.notas;
+  // 📝 blocos de notas: cada bloco separado; se os dois aparelhos mexeram no mesmo bloco, junta os textos
+  { const b0 = base.blocos || {}, l0 = local.blocos || {}, r0 = remoto.blocos || {}, out = {};
+    new Set([...Object.keys(r0), ...Object.keys(l0)]).forEach(k => {
+      const vb = J(b0[k]), vl = J(l0[k]), vr = J(r0[k]); let v;
+      if (vl === vb) v = r0[k];
+      else if (vr === vb || vr === vl) v = l0[k];
+      else if (!l0[k] || !r0[k]) v = l0[k] || r0[k];
+      else v = { ...l0[k], texto: (l0[k].texto || "") + "\n\n——— texto que veio do outro aparelho ———\n" + (r0[k].texto || ""), upd: new Date().toISOString() };
+      if (v) out[k] = v;
+    });
+    if (Object.keys(out).length) m.blocos = out; else delete m.blocos; }
   if (!m.recorrencias.length) delete m.recorrencias;
   if (!m.config) delete m.config;
   return m;
@@ -416,6 +427,8 @@ function daysBetween(a, b) { return Math.round((new Date(b + "T00:00") - new Dat
 function rollover() {
   const t = iso(today0());
   let changed = generateRecurring();
+  // 📝 o bloco de notas único virou vários blocos
+  if (db.notas && !db.blocos) { db.blocos = { n1: { titulo: "Bloco de notas", texto: db.notas.texto || "", upd: db.notas.upd || new Date().toISOString(), ordem: 0 } }; delete db.notas; changed = true; }
   // espera sem pedido feito não existe: se o pedido de origem não está concluído, a espera é removida
   const antes = db.atividades.length;
   db.atividades = db.atividades.filter(x => {
@@ -793,6 +806,29 @@ function vincStatus(k, v) {
   const a = vincAberta(k, v); if (!a) return "";
   if (a.aguardando) return `⏳ aguardando ${a.aguardando.quem || "resposta"} desde ${br(a.aguardando.desde)}`;
   return `🔗 em andamento desde ${br(startDate(a))}`;
+}
+function blocosLista() {
+  return Object.entries(db.blocos || {}).map(([id, b]) => ({ id, ...b })).sort((a, b) => (a.ordem || 0) - (b.ordem || 0) || norm(a.titulo || "").localeCompare(norm(b.titulo || "")));
+}
+function socioCampos(s, l) {
+  const g = id => { const j = (s.cids || []).indexOf(id); return j >= 0 ? String(l[j] || "").trim() : ""; };
+  return { nome: g("k-nome-completo"), doc: g("k-cpf"), nasc: g("k-nascimento"), nac: g("k-nacionalidade"), civil: g("k-estado-civil"),
+    prof: g("k-profissao"), rg: g("k-rg"), end: g("k-endereco"), part: g("k-participacao-cargo"), rep: g("k-representante") };
+}
+function socioPF(q) {
+  const d = q.doc.replace(/\D/g, "");
+  if (d.length === 14) return false;
+  if (d.length === 11) return true;
+  return !/\b(ltda|s\/?a|eireli|me|epp|spe|holding|participa[cç][oõ]es)\b/i.test(q.nome);
+}
+function qualificacao(s, l) {
+  const q = socioCampos(s, l); if (!q.nome) return "";
+  if (!socioPF(q)) return [q.nome.toUpperCase(), "pessoa jurídica de direito privado", q.doc && `inscrita no CNPJ sob o nº ${q.doc}`,
+    q.end && `com sede em ${q.end}`, q.rep && `neste ato representada por ${q.rep}`].filter(Boolean).join(", ");
+  const t = norm(q.civil + " " + q.nac), fem = /\b(casada|solteira|divorciada|viuva|separada|brasileira|convivente)\b/.test(t) ? 1 : /\b(casado|solteiro|divorciado|viuvo|separado|brasileiro)\b/.test(t) ? 0 : 2;
+  const o = ["o", "a", "(a)"][fem], or = ["", "a", "(a)"][fem];
+  return [q.nome.toUpperCase(), q.nac, q.civil, q.prof, q.nasc && `nascid${o} em ${q.nasc}`, q.rg && `portador${or} da cédula de identidade RG nº ${q.rg}`,
+    q.doc && `inscrit${o} no CPF sob o nº ${q.doc}`, q.end && `residente e domiciliad${o} em ${q.end}`].filter(Boolean).join(", ");
 }
 /* ---- fim das regras compartilhadas ---- */
 
@@ -1431,6 +1467,11 @@ function abrirBriefingCel(k) {
   const cp = v => String(v || "").trim() ? ` cp" data-copy="${esc(v)}` : "";
   const sec = s => {
     if (s.tipo === "campos") return s.campos.map(c => `<div class="brc"><div class="r">${esc(c.r)}</div><div class="v${cp(c.v)}">${val(c.v)}</div></div>`).join("");
+    if (s.tipo === "tabela" && s.id === "socios") {
+      const ls = s.linhas.filter(l => l.some(x => String(x).trim()));
+      return ls.length ? ls.map(l => { const q = qualificacao(s, l);
+        return `<div class="brrow">${q ? `<div class="brc"><div class="r">Qualificação — toque para copiar</div><div class="v${cp(q)}">📋 ${esc(q)}</div></div>` : ""}${s.colunas.map((c, j) => String(l[j] || "").trim() ? `<div class="brc"><div class="r">${esc(c)}</div><div class="v${cp(l[j])}">${val(l[j])}</div></div>` : "").join("")}</div>`; }).join("") : `<span class="falta">a preencher</span>`;
+    }
     if (s.tipo === "tabela") {
       const ls = s.linhas.filter(l => l.some(x => String(x).trim()));
       return ls.length ? ls.map(l => `<div class="brrow">${s.colunas.map((c, j) => String(l[j] || "").trim() ? `<div class="brc"><div class="r">${esc(c)}</div><div class="v${cp(l[j])}">${val(l[j])}</div></div>` : "").join("")}</div>`).join("") : `<span class="falta">a preencher</span>`;
@@ -1438,7 +1479,7 @@ function abrirBriefingCel(k) {
     return `<div class="brx${cp(s.texto)}">${val(s.texto)}</div>`;
   };
   const pr = brProgresso(b);
-  abrirFolha(`<h2>📒 ${esc(brCampo(b, "Nome comercial") || k)}</h2>
+  abrirFolha(`${b.logo ? `<img src="${b.logo}" alt="" style="max-height:44px;max-width:180px;background:#fff;border-radius:8px;padding:4px 8px;margin-bottom:6px">` : ""}<h2>📒 ${esc(brCampo(b, "Nome comercial") || k)}</h2>
     <p class="note">${tagHtml(k)} ${pr.ok} de ${pr.tot} itens preenchidos · <b>toque numa informação para copiar</b>. Para editar, use o computador.</p>
     ${b.secoes.map((s, i) => `<div class="brs"><h3>${i + 1}. ${esc(s.titulo)}</h3>${sec(s)}</div>`).join("")}
     <div class="btns"><button class="btn" id="voltar">‹ Lista</button><button class="btn" id="fechar">Fechar</button></div>`);
@@ -1447,16 +1488,34 @@ function abrirBriefingCel(k) {
   sh.onclick = e => { const c = e.target.closest(".cp[data-copy]"); if (c) copiar(c.dataset.copy); };
 }
 function abrirNotas() {
-  const n = db.notas || {};
-  abrirFolha(`<h2>📝 Bloco de notas</h2>
-    <div class="f"><textarea id="nTxt" placeholder="Anotações rápidas…">${esc(n.texto || "")}</textarea></div>
-    <p class="note">${n.upd ? `Última alteração: ${quandoTxt(n.upd)}.` : ""} O mesmo bloco de notas do computador.</p>
-    <div class="btns"><button class="btn" id="nCancel">Cancelar</button><button class="btn pri" id="nOk">Salvar</button></div>`);
-  document.getElementById("nCancel").onclick = () => fecharFolha();
+  const l = blocosLista();
+  abrirFolha(`<h2>📝 Blocos de notas</h2>
+    <div class="brl">${l.map(n => `<button data-n="${esc(n.id)}"><span class="nm">${esc(n.titulo || "Sem título")}<br><small>${esc(String(n.texto || "").split("\n")[0].slice(0, 60))}</small></span></button>`).join("")}
+      <button data-n="__novo"><span class="nm" style="color:var(--muted)">＋ Novo bloco de notas</span></button></div>
+    <div class="btns"><button class="btn" id="fechar">Fechar</button></div>`);
+  document.getElementById("fechar").onclick = () => fecharFolha();
+  sh.querySelector(".brl").onclick = e => { const b = e.target.closest("[data-n]"); if (b) abrirNota(b.dataset.n); };
+}
+function abrirNota(id) {
+  const novo = id === "__novo", n = novo ? { titulo: "", texto: "" } : (db.blocos || {})[id]; if (!n) return;
+  abrirFolha(`<h2>📝 ${novo ? "Novo bloco" : esc(n.titulo || "Sem título")}</h2>
+    <div class="f">Título<input id="nTitulo" value="${esc(n.titulo || "")}" placeholder="Ex.: CNPJs, Senhas de portais…"></div>
+    <div class="f"><textarea id="nTxt" placeholder="Anotações…">${esc(n.texto || "")}</textarea></div>
+    <p class="note">${n.upd ? `Última alteração: ${quandoTxt(n.upd)}. ` : ""}Os mesmos blocos do computador.</p>
+    <div class="btns">${novo ? "" : `<button class="btn" id="nDel">🗑</button>`}<button class="btn" id="nCancel">‹ Voltar</button><button class="btn pri" id="nOk">Salvar</button></div>`);
+  document.getElementById("nCancel").onclick = () => abrirNotas();
+  if (!novo) document.getElementById("nDel").onclick = () => {
+    if (!confirm(`Apagar o bloco "${n.titulo || "Sem título"}"?`)) return;
+    act(() => { delete db.blocos[id]; }, "Bloco de notas apagado."); abrirNotas();
+  };
   document.getElementById("nOk").onclick = () => {
-    const txt = document.getElementById("nTxt").value;
-    if (txt !== (n.texto || "")) act(() => { db.notas = { texto: txt, upd: new Date().toISOString() }; }, "Bloco de notas salvo.");
-    fecharFolha();
+    const tit = document.getElementById("nTitulo").value.trim() || "Sem título", txt = document.getElementById("nTxt").value;
+    if (novo || txt !== (n.texto || "") || tit !== n.titulo) act(() => {
+      db.blocos = db.blocos || {};
+      const nid = novo ? "n" + uid() : id;
+      db.blocos[nid] = { ...(novo ? { ordem: Math.max(0, ...blocosLista().map(x => x.ordem || 0)) + 1 } : n), titulo: tit, texto: txt, upd: new Date().toISOString() };
+    }, "Bloco de notas salvo.");
+    abrirNotas();
   };
 }
 function abrirAvisos() {
@@ -1469,7 +1528,7 @@ function abrirAvisos() {
 function abrirMenu() {
   abrirFolha(`<h2>⋮ Menu</h2><div class="menu">
     <button id="mBr">📒 Briefing dos empreendimentos</button>
-    <button id="mNotas">📝 Bloco de notas</button>
+    <button id="mNotas">📝 Blocos de notas</button>
     <button id="mSync">↻ Atualizar agora</button>
     <button id="mArq">📂 Escolher outro arquivo do Drive</button>
     <button id="mSair">🚪 Sair da conta Google neste celular</button>
