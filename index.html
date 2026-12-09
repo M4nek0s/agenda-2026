@@ -203,7 +203,7 @@
    As regras (passar pendentes para o dia seguinte, repetições, espera, etc.)
    são as MESMAS do arquivo do computador: o bloco abaixo é copiado de lá.
    ========================================================================= */
-const APP_VERSAO = "V1.00.12";          // versão do aplicativo do celular (aparece no menu e no rodapé)
+const APP_VERSAO = "V1.00.13";          // versão do aplicativo do celular (aparece no menu e no rodapé)
 let db = { versao: 1, atividades: [] };
 let view = { dia: null, aba: "dia", filtro: "" };
 function visible(a) { return !view.filtro || a.projeto === view.filtro; }
@@ -397,6 +397,8 @@ function mergeDb(base, local, remoto) {
   m.cores = porChave(base.cores, local.cores, remoto.cores);
   m.config = J(local.config) !== J(base.config) ? local.config : remoto.config;
   m.briefings = porChave(base.briefings, local.briefings, remoto.briefings);
+  m.contratos = porChave(base.contratos, local.contratos, remoto.contratos);
+  if (!Object.keys(m.contratos).length) delete m.contratos;
   if (!Object.keys(m.briefings).length) delete m.briefings;
   if (local.briefingsIniciais || remoto.briefingsIniciais) m.briefingsIniciais = true;
   m.brModelo = J(local.brModelo) !== J(base.brModelo) ? local.brModelo : remoto.brModelo;
