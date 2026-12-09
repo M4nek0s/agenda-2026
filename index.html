@@ -139,6 +139,27 @@
   #setup h1 { font-size: 24px; margin: 0 0 6px; }
   #setup p { color: var(--muted); line-height: 1.55; }
   #setup .err { color: var(--late); margin-top: 10px; }
+  /* busca: frase pronta */
+  .bs-h { font-size: 12px; color: var(--muted); margin-top: 3px; line-height: 1.4; }
+  .bs-acts { display: flex; gap: 6px; margin-top: 7px; }
+  .bs-acts button { border: 1px solid var(--line); background: var(--badge); border-radius: 8px; padding: 6px 10px; font-size: 12.5px; font-weight: 600; }
+  .st.done { color: var(--done); }
+  /* briefing */
+  .brl button { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line); padding: 13px 4px; font-size: 15px; }
+  .brl .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+  .brl .nm { flex: 1; } .brl small { color: var(--muted); font-size: 12px; }
+  .brs { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; }
+  .brs h3 { margin: 0 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .5px; color: var(--head-text); }
+  .brc { padding: 6px 0; border-bottom: 1px solid #1d2734; }
+  .brc:last-child { border-bottom: 0; }
+  .brc .r { font-size: 12px; color: var(--muted); }
+  .brc .v { font-size: 14.5px; line-height: 1.45; overflow-wrap: anywhere; }
+  .brc .v.cp:active, .brx.cp:active { background: rgba(95,199,122,.2); }
+  .falta { color: #5b6573; font-style: italic; font-size: 13px; }
+  .brrow { padding: 7px 0; border-bottom: 1px solid #1d2734; }
+  .brrow:last-child { border-bottom: 0; }
+  .brx { font-size: 14px; line-height: 1.5; white-space: normal; }
+  #nTxt { min-height: 55vh; font-family: inherit; line-height: 1.5; }
   #snack { position: fixed; left: 12px; right: 12px; bottom: calc(76px + env(safe-area-inset-bottom)); z-index: 50; background: #22303f; border: 1px solid var(--line);
     border-radius: 12px; padding: 12px 14px; display: none; align-items: center; gap: 10px; box-shadow: 0 8px 22px rgba(0,0,0,.5); }
   #snack.on { display: flex; }
@@ -182,7 +203,7 @@
    As regras (passar pendentes para o dia seguinte, repetições, espera, etc.)
    são as MESMAS do arquivo do computador: o bloco abaixo é copiado de lá.
    ========================================================================= */
-const APP_VERSAO = "V1.00.07";          // versão do aplicativo do celular (aparece no menu e no rodapé)
+const APP_VERSAO = "V1.00.08";          // versão do aplicativo do celular (aparece no menu e no rodapé)
 let db = { versao: 1, atividades: [] };
 let view = { dia: null, aba: "dia", filtro: "" };
 function visible(a) { return !view.filtro || a.projeto === view.filtro; }
@@ -196,6 +217,7 @@ const PALETTE = ["#6fb3ff","#f39a2e","#5fc77a","#c792ea","#ef7aa8","#4fd1c5","#e
 let colorsChanged = false;
 const CFG_PADRAO = { avisoPrazo: 2, idadeLaranja: 7, idadeVermelha: 15, avisoMarco: 10 };
 const DIAS_CURTOS = ["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"];
+const DIA_SEM = ["dom.", "seg.", "ter.", "qua.", "qui.", "sex.", "sáb."];
 function iso(d) { return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; }
 function addDays(d, n) { const x = new Date(d); x.setDate(x.getDate() + n); return x; }
 function today0() { const d = new Date(); d.setHours(0,0,0,0); return d; }
@@ -349,6 +371,15 @@ function mergeDb(base, local, remoto) {
   m.recorrencias = porId("recorrencias", base.recorrencias, local.recorrencias, remoto.recorrencias);
   m.cores = porChave(base.cores, local.cores, remoto.cores);
   m.config = J(local.config) !== J(base.config) ? local.config : remoto.config;
+  m.briefings = porChave(base.briefings, local.briefings, remoto.briefings);
+  if (!Object.keys(m.briefings).length) delete m.briefings;
+  if (local.briefingsIniciais || remoto.briefingsIniciais) m.briefingsIniciais = true;
+  // bloco de notas: se os dois aparelhos mexeram, junta os dois textos (nada se perde)
+  const nb = J(base.notas), nl = J(local.notas), nr = J(remoto.notas);
+  if (nl === nb) m.notas = remoto.notas;
+  else if (nr === nb || nr === nl) m.notas = local.notas;
+  else m.notas = { texto: ((local.notas || {}).texto || "") + "\n\n——— texto que veio do outro aparelho ———\n" + ((remoto.notas || {}).texto || ""), upd: new Date().toISOString() };
+  if (!m.notas) delete m.notas;
   if (!m.recorrencias.length) delete m.recorrencias;
   if (!m.config) delete m.config;
   return m;
@@ -527,6 +558,96 @@ function marcosFuturos(t) {
     .filter(x => x.d && x.d >= t).map(x => ({ ...x, n: daysBetween(t, x.d) })).sort((x, y) => x.d.localeCompare(y.d));
 }
 function faltamTxt(n) { return n === 0 ? "é hoje!" : n === 1 ? "amanhã" : `faltam ${n} dias`; }
+function hm(d) { return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; }
+function quandoTxt(v, comHora = true) {
+  if (!v) return "";
+  if (typeof v === "number" || String(v).includes("T")) { const d = new Date(v); return `${DIA_SEM[d.getDay()]} ${fmtFull(iso(d))}${comHora ? " às " + hm(d) : ""}`; }
+  const d = new Date(v + "T00:00"); return `${DIA_SEM[d.getDay()]} ${fmtFull(v)}`;
+}
+function diaDe(v) { return typeof v === "number" || String(v).includes("T") ? iso(new Date(v)) : v; }
+function haTxt(v) {
+  const n = daysBetween(diaDe(v), iso(today0()));
+  return n === 0 ? "hoje" : n === 1 ? "ontem" : n === -1 ? "amanhã" : n > 0 ? `há ${n} dias` : `daqui a ${-n} dias`;
+}
+function quandoConcluiu(a) { return a.concluidaEm || doneDate(a); }
+function historico(a) {
+  const ev = [], add = (v, txt) => { if (v) ev.push({ v, k: typeof v === "number" ? new Date(v).toISOString() : String(v), txt }); };
+  if (a.criadaEm) add(a.criadaEm, "Criada");
+  const ini = startDate(a);
+  if (ini && a.tipo !== "marco" && (!a.criadaEm || ini !== iso(new Date(a.criadaEm)))) add(ini, "Agendada para");
+  if (a.tipo === "marco") add(a.data, "⚑ Data do marco");
+  if (a.origem && a.aguardando) add(a.aguardando.desde, `Pedido feito${a.aguardando.quem ? " a " + a.aguardando.quem : ""}`);
+  if (a.pedido) {
+    add(a.feita ? quandoConcluiu(a) : null, `Pedido feito${a.pedido.quem ? " a " + a.pedido.quem : ""}`);
+    const k = a.pedido.espera && findTask(a.pedido.espera);
+    if (k && k.feita) add(quandoConcluiu(k), "Resposta recebida");
+    else if (a.pedido.ate) add(a.pedido.ate, "Resposta prevista até");
+  }
+  if (a.prazo) add(a.prazo, "⏰ Prazo final");
+  if (a.feita && !a.pedido) add(quandoConcluiu(a), a.aguardando ? "✓ Resposta recebida — concluída" : "✓ Concluída");
+  return ev.sort((x, y) => x.k.localeCompare(y.k));
+}
+function historicoHtml(a) {
+  const l = historico(a);
+  return l.length ? l.map(e => `<div>${esc(e.txt)}: <b>${esc(quandoTxt(e.v))}</b></div>`).join("") : `<div>Sem registros.</div>`;
+}
+function statusBusca(a) {
+  const pj = a.projeto ? a.projeto + " – " : "";
+  if (a.tipo === "marco") return { cls: "marco", txt: `⚑ Marco em ${quandoTxt(a.data)} (${haTxt(a.data)})`, frase: `${pj}${a.titulo}: marco em ${quandoTxt(a.data)}.` };
+  if (a.feita) {
+    const q = quandoConcluiu(a), qt = quandoTxt(q);
+    if (a.origem && a.aguardando) {
+      const quem = a.aguardando.quem ? ` (${a.aguardando.quem})` : "";
+      return { cls: "done", txt: `✓ Resposta${quem} recebida em ${qt} (${haTxt(q)})`, frase: `A resposta${quem} sobre "${pj}${a.titulo}" chegou em ${qt}.` };
+    }
+    if (a.pedido) {
+      const quem = a.pedido.quem ? ` a ${a.pedido.quem}` : "";
+      return { cls: "done", txt: `✓ Pedido feito${quem} em ${qt} (${haTxt(q)})`, frase: `Fiz o pedido "${pj}${a.titulo}"${quem} em ${qt}.` };
+    }
+    return { cls: "done", txt: `✓ Concluída em ${qt} (${haTxt(q)})`, frase: `Concluí "${pj}${a.titulo}" em ${qt}.` };
+  }
+  if (a.aguardando) {
+    const quem = a.aguardando.quem ? ` ${a.aguardando.quem}` : " resposta";
+    return { cls: "wait", txt: `⏳ Aguardando${quem} desde ${quandoTxt(a.aguardando.desde)} (${haTxt(a.aguardando.desde)})`,
+             frase: `"${pj}${a.titulo}": pedido feito em ${quandoTxt(a.aguardando.desde)}, aguardando${quem}.` };
+  }
+  const ini = startDate(a);
+  if (ini > iso(today0())) return { cls: "pend", txt: `○ Programada para ${quandoTxt(ini)} (${haTxt(ini)})`, frase: `"${pj}${a.titulo}" está programada para ${quandoTxt(ini)}.` };
+  return { cls: "pend", txt: `○ Pendente desde ${quandoTxt(ini)} (${haTxt(ini)})`, frase: `"${pj}${a.titulo}" está pendente desde ${quandoTxt(ini)}.` };
+}
+function buscaRapida(q) {
+  const words = norm(q).split(/\s+/).filter(Boolean);
+  const hay = a => norm([a.titulo, a.projeto, a.obs, (a.check || []).map(c => c.t).join(" "), (a.anexos || []).map(x => x.nome).join(" "),
+                         a.pedido && a.pedido.quem, a.aguardando && a.aguardando.quem].filter(Boolean).join(" "));
+  const ref = a => a.feita ? String(quandoConcluiu(a)) : a.tipo === "marco" ? a.data : startDate(a);
+  const l = words.length ? db.atividades.filter(a => { const h = hay(a); return words.every(w => h.includes(w)); })
+                         : db.atividades.filter(a => a.feita && a.tipo !== "marco");
+  // pendentes primeiro; depois o que foi concluído mais recentemente
+  l.sort((x, y) => (!!x.feita - !!y.feita) || ref(y).localeCompare(ref(x)));
+  return { lista: words.length ? l : l.sort((x, y) => ref(y).localeCompare(ref(x))).slice(0, 20), words };
+}
+function marcar(txt, words) {
+  let h = esc(txt);
+  if (!words.length) return h;
+  const n = norm(txt); const marks = new Array(txt.length).fill(false);
+  words.forEach(w => { let i = n.indexOf(w); while (i >= 0) { for (let j = i; j < i + w.length; j++) marks[j] = true; i = n.indexOf(w, i + 1); } });
+  let out = "", on = false;
+  [...txt].forEach((c, i) => { if (marks[i] && !on) { out += "<mark>"; on = true; } if (!marks[i] && on) { out += "</mark>"; on = false; } out += esc(c); });
+  return out + (on ? "</mark>" : "");
+}
+function brCampo(b, rotulo) {
+  for (const s of b.secoes || []) if (s.tipo === "campos") { const c = s.campos.find(c => c.r === rotulo); if (c) return c.v; }
+  return "";
+}
+function brProgresso(b) {
+  let tot = 0, ok = 0;
+  (b.secoes || []).forEach(s => {
+    if (s.tipo === "campos") s.campos.forEach(c => { tot++; if (String(c.v).trim()) ok++; });
+    else if (s.tipo === "tabela") { tot++; if (s.linhas.some(l => l.some(x => String(x).trim()))) ok++; }
+    else { tot++; if (String(s.texto || "").trim()) ok++; }
+  });
+  return { tot, ok, pct: tot ? Math.round(ok / tot * 100) : 0 };
+}
 /* ---- fim das regras compartilhadas ---- */
 
 /* ------------------------- Configuração e login ------------------------- */
@@ -907,14 +1028,15 @@ let buscaQ = "";
 function renderBusca(main) {
   if (!main.querySelector("#q")) main.innerHTML = `<div class="search"><input id="q" type="search" placeholder="Buscar: alvará, IPTU, Caixa, S091…" value="${esc(buscaQ)}"></div><div id="res"></div>`;
   const words = norm(buscaQ).split(/\s+/).filter(Boolean), res = document.getElementById("res");
-  if (!words.length) { res.innerHTML = `<div class="empty">Digite uma palavra para procurar em todas as atividades — também nas observações, nos checklists e em quem precisa responder.</div>`; return; }
-  const hl = txt => { let h = esc(txt); words.forEach(w => { h = h.replace(new RegExp(`(${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})`, "gi"), "<mark>$1</mark>"); }); return h; };
-  const l = db.atividades.filter(a => visible(a) && words.every(w => norm([a.titulo, a.projeto, a.obs, a.aguardando && a.aguardando.quem, a.pedido && a.pedido.quem, (a.check || []).map(c => c.t).join(" ")].join(" ")).includes(w)))
-    .sort((a, b) => statusOf(a).ord - statusOf(b).ord || (b.data || "").localeCompare(a.data || ""));
-  res.innerHTML = `<div class="sum"><span>${l.length} resultado(s)</span></div>` + l.map(a => {
-    const s = statusOf(a), cls = s.k === "wait" && s.late ? "late" : s.k;
-    return rowHtml(a, { hl, extra: `<div style="margin-top:4px"><span class="st ${cls}">${esc(s.txt)}</span>${a.feita ? ` <span class="note">· concluída em ${fmtFull(doneDate(a))}</span>` : ""}</div>` });
-  }).join("");
+  const { lista } = buscaRapida(buscaQ);
+  const l = lista.filter(visible).slice(0, 80);
+  const hl = txt => marcar(txt, words);
+  res.innerHTML = `<div class="sum"><span>${words.length ? `${l.length} resultado(s)` : "Concluídas mais recentemente"}</span>${words.length ? "" : "<span>digite para buscar</span>"}</div>` + l.map(a => {
+    const s = statusBusca(a);
+    const h = historico(a).filter(e => /^(Pedido|Resposta recebida$|⏰)/.test(e.txt)).map(e => `${e.txt.replace(/^[⏰] /, "")} ${quandoTxt(e.v, false).replace(/^\S+ /, "")}`).join(" · ");
+    return rowHtml(a, { hl, extra: `<div style="margin-top:5px"><span class="st ${s.cls}">${esc(s.txt)}</span></div>${h ? `<div class="bs-h">${esc(h)}</div>` : ""}
+      <div class="bs-acts"><button data-frase="copy">📋 Copiar frase</button>${navigator.share ? `<button data-frase="share">↗ Enviar</button>` : ""}</div>` });
+  }).join("") + (words.length && !l.length ? `<div class="empty">Nada encontrado. Tente outra palavra.</div>` : "");
 }
 
 /* ------------------------------ Folhas (janelas) ------------------------------ */
@@ -966,6 +1088,8 @@ function abrirAtividade(id) {
     ${a.anexos && a.anexos.length ? `<div class="box"><h3>📎 Anexos (${a.anexos.length})</h3>${a.anexos.map(x => `<div class="note" style="margin:2px 0">• ${esc(x.nome)}</div>`).join("")}
       <div class="note">Por enquanto, os anexos abrem no computador.</div></div>` : ""}
     <div class="f">📝 Observações<textarea id="eObs" rows="3">${esc(a.obs || "")}</textarea></div>
+    <div class="box"><h3>🕓 Histórico</h3><div class="note" style="margin:0">${historicoHtml(a)}</div>
+      ${a.tipo !== "marco" ? `<div class="bs-acts"><button id="hCopy">📋 Copiar frase</button>${navigator.share ? `<button id="hShare">↗ Enviar</button>` : ""}</div>` : ""}</div>
     ${r ? `<p class="note">🔁 Esta atividade se repete: ${esc(ruleText(r.regra))}. A repetição é alterada no computador.</p>` : ""}
     ${!marco && !a.feita && !w ? `<div class="btns"><button class="btn wt" id="pedir">⏳ Fiz o pedido — aguardar resposta</button></div>
       <div class="box" id="pedirBox" hidden><div class="f">Quem precisa responder<input id="pQuem" list="pessoas" placeholder="Ex.: Caixa"></div>
@@ -977,6 +1101,8 @@ function abrirAtividade(id) {
     <div class="btns"><button class="btn" id="eCancel">Cancelar</button><button class="btn pri" id="eSave">Salvar</button></div>
     <div class="btns"><button class="btn dang" id="eDel">Excluir</button>${!marco ? `<button class="btn" id="eTgl">${a.feita ? "Desmarcar" : "✓ Concluir"}</button>` : ""}</div>`);
   ligarNovoProj("eProj", "eNovoW");
+  if (document.getElementById("hCopy")) document.getElementById("hCopy").onclick = () => enviarFrase(statusBusca(a).frase, "copy");
+  if (document.getElementById("hShare")) document.getElementById("hShare").onclick = () => enviarFrase(statusBusca(a).frase, "share");
   if (document.getElementById("wQuick")) ligarPrazoRapido(document.getElementById("wQuick"), document.getElementById("wAte"), t);
   if (document.getElementById("pQuick")) ligarPrazoRapido(document.getElementById("pQuick"), document.getElementById("pAte"), t);
   const drawCk = () => {
@@ -1101,6 +1227,59 @@ function abrirMarcos() {
   document.getElementById("fechar").onclick = () => fecharFolha();
   sh.querySelectorAll("[data-mk]").forEach(r => r.onclick = () => { fecharFolha(); setTimeout(() => abrirAtividade(r.dataset.mk), 50); });
 }
+function enviarFrase(f, modo) {
+  if (modo === "share" && navigator.share) { navigator.share({ text: f }).catch(() => {}); return; }
+  copiar(f);
+}
+function copiar(v) {
+  const ok = () => snack(`Copiado: ${v.length > 60 ? v.slice(0, 60) + "…" : v}`);
+  if (navigator.clipboard) navigator.clipboard.writeText(v).then(ok, () => snack("Não consegui copiar."));
+  else snack("Não consegui copiar.");
+}
+/* ---- 📒 Briefing (só leitura no celular; editar no computador) ---- */
+function abrirBriefings() {
+  const bs = db.briefings || {}, ks = Object.keys(bs).sort((x, y) => norm(x).localeCompare(norm(y)));
+  abrirFolha(`<h2>📒 Briefing dos empreendimentos</h2>
+    ${ks.length ? `<div class="brl">${ks.map(k => `<button data-k="${esc(k)}"><span class="dot" style="background:${colorOf(k)}"></span><span class="nm">${esc(brCampo(bs[k], "Nome comercial") || k)}<br><small>${esc(k)}</small></span><small>${brProgresso(bs[k]).pct}%</small></button>`).join("")}</div>`
+      : `<p class="note">Nenhum briefing ainda. Eles são criados e editados no computador (botão 📒 Briefing).</p>`}
+    <div class="btns"><button class="btn" id="fechar">Fechar</button></div>`);
+  document.getElementById("fechar").onclick = () => fecharFolha();
+  sh.querySelector(".brl") && (sh.querySelector(".brl").onclick = e => { const b = e.target.closest("[data-k]"); if (b) abrirBriefingCel(b.dataset.k); });
+}
+function abrirBriefingCel(k) {
+  const b = (db.briefings || {})[k]; if (!b) return;
+  const val = v => String(v || "").trim() ? esc(v).replace(/\n/g, "<br>") : `<span class="falta">a preencher</span>`;
+  const cp = v => String(v || "").trim() ? ` cp" data-copy="${esc(v)}` : "";
+  const sec = s => {
+    if (s.tipo === "campos") return s.campos.map(c => `<div class="brc"><div class="r">${esc(c.r)}</div><div class="v${cp(c.v)}">${val(c.v)}</div></div>`).join("");
+    if (s.tipo === "tabela") {
+      const ls = s.linhas.filter(l => l.some(x => String(x).trim()));
+      return ls.length ? ls.map(l => `<div class="brrow">${s.colunas.map((c, j) => String(l[j] || "").trim() ? `<div class="brc"><div class="r">${esc(c)}</div><div class="v${cp(l[j])}">${val(l[j])}</div></div>` : "").join("")}</div>`).join("") : `<span class="falta">a preencher</span>`;
+    }
+    return `<div class="brx${cp(s.texto)}">${val(s.texto)}</div>`;
+  };
+  const pr = brProgresso(b);
+  abrirFolha(`<h2>📒 ${esc(brCampo(b, "Nome comercial") || k)}</h2>
+    <p class="note">${tagHtml(k)} ${pr.ok} de ${pr.tot} itens preenchidos · <b>toque numa informação para copiar</b>. Para editar, use o computador.</p>
+    ${b.secoes.map((s, i) => `<div class="brs"><h3>${i + 1}. ${esc(s.titulo)}</h3>${sec(s)}</div>`).join("")}
+    <div class="btns"><button class="btn" id="voltar">‹ Lista</button><button class="btn" id="fechar">Fechar</button></div>`);
+  document.getElementById("fechar").onclick = () => fecharFolha();
+  document.getElementById("voltar").onclick = () => abrirBriefings();
+  sh.onclick = e => { const c = e.target.closest(".cp[data-copy]"); if (c) copiar(c.dataset.copy); };
+}
+function abrirNotas() {
+  const n = db.notas || {};
+  abrirFolha(`<h2>📝 Bloco de notas</h2>
+    <div class="f"><textarea id="nTxt" placeholder="Anotações rápidas…">${esc(n.texto || "")}</textarea></div>
+    <p class="note">${n.upd ? `Última alteração: ${quandoTxt(n.upd)}.` : ""} O mesmo bloco de notas do computador.</p>
+    <div class="btns"><button class="btn" id="nCancel">Cancelar</button><button class="btn pri" id="nOk">Salvar</button></div>`);
+  document.getElementById("nCancel").onclick = () => fecharFolha();
+  document.getElementById("nOk").onclick = () => {
+    const txt = document.getElementById("nTxt").value;
+    if (txt !== (n.texto || "")) act(() => { db.notas = { texto: txt, upd: new Date().toISOString() }; }, "Bloco de notas salvo.");
+    fecharFolha();
+  };
+}
 function abrirAvisos() {
   const l = alertsList();
   abrirFolha(`<h2>🔔 Avisos</h2>${l.length ? `<ul class="alist">${l.map(x => `<li>${x.txt}</li>`).join("")}</ul>` :
@@ -1110,6 +1289,8 @@ function abrirAvisos() {
 }
 function abrirMenu() {
   abrirFolha(`<h2>⋮ Menu</h2><div class="menu">
+    <button id="mBr">📒 Briefing dos empreendimentos</button>
+    <button id="mNotas">📝 Bloco de notas</button>
     <button id="mSync">↻ Atualizar agora</button>
     <button id="mArq">📂 Escolher outro arquivo do Drive</button>
     <button id="mSair">🚪 Sair da conta Google neste celular</button>
@@ -1118,6 +1299,8 @@ function abrirMenu() {
     <p class="note">Arquivo: <b>${esc(fileName)}</b>${ultimaSync ? ` · última sincronização ${hhmm(ultimaSync)}` : ""}</p>
     <div class="btns"><button class="btn" id="fechar">Fechar</button></div>`);
   document.getElementById("fechar").onclick = () => fecharFolha();
+  document.getElementById("mBr").onclick = abrirBriefings;
+  document.getElementById("mNotas").onclick = abrirNotas;
   document.getElementById("mSync").onclick = () => { fecharFolha(); if (!token) login(); else carregar().catch(e => setSync("err", e.message)); };
   document.getElementById("mArq").onclick = () => { fecharFolha(); if (!token) { login(); return; } telaEscolherArquivo(false); };
   document.getElementById("mSair").onclick = () => {
@@ -1145,6 +1328,8 @@ document.getElementById("tabs").onclick = e => { const b = e.target.closest("but
 document.getElementById("main").addEventListener("click", e => {
   if (e.target.closest("#tgFeitas")) { view.verFeitas = !view.verFeitas; render(); return; }
   const row = e.target.closest(".row[data-id]"); if (!row) return;
+  const fb = e.target.closest("[data-frase]");
+  if (fb) { const a = findTask(row.dataset.id); if (a) enviarFrase(statusBusca(a).frase, fb.dataset.frase); return; }
   if (row.dataset.hist) { snack("Este é o histórico do dia. Para mexer, use o dia de hoje."); return; }
   const a = findTask(row.dataset.id); if (!a) return;
   if (e.target.closest(".ck")) toggleFeita(a); else abrirAtividade(a.id);
