@@ -205,7 +205,7 @@
    As regras (passar pendentes para o dia seguinte, repetições, espera, etc.)
    são as MESMAS do arquivo do computador: o bloco abaixo é copiado de lá.
    ========================================================================= */
-const APP_VERSAO = "V1.00.17";          // versão do aplicativo do celular (aparece no menu e no rodapé)
+const APP_VERSAO = "V1.00.18";          // versão do aplicativo do celular (aparece no menu e no rodapé)
 let db = { versao: 1, atividades: [] };
 let view = { dia: null, aba: "dia", filtro: "" };
 function visible(a) { return !view.filtro || a.projeto === view.filtro; }
@@ -410,6 +410,8 @@ function mergeDb(base, local, remoto) {
     });
     m.briefings = out; }
   m.contratos = porChave(base.contratos, local.contratos, remoto.contratos);
+  m.avulsos = porChave(base.avulsos, local.avulsos, remoto.avulsos);
+  if (!Object.keys(m.avulsos).length) delete m.avulsos;
   m.brNotasPdf = J(local.brNotasPdf) !== J(base.brNotasPdf) ? local.brNotasPdf : remoto.brNotasPdf;
   if (m.brNotasPdf === undefined) delete m.brNotasPdf;
   if (!Object.keys(m.contratos).length) delete m.contratos;
