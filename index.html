@@ -46,6 +46,7 @@
   .sum { padding: 6px 14px 8px; color: var(--muted); font-size: 13px; display: flex; justify-content: space-between; }
   .sec { padding: 14px 14px 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .6px; color: var(--head-text); display: flex; justify-content: space-between; }
   .sec button { background: none; border: 0; color: var(--muted); font-size: 12px; text-transform: none; letter-spacing: 0; }
+  .sec-wait span { color: var(--wait); }
   .sec-tg { justify-content: flex-start; gap: 10px; align-items: center; cursor: pointer; }   /* "mostrar" ao lado do título, longe do botão + */
   .sec-tg .tg { color: var(--today); font-weight: 600; font-size: 12.5px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 8px; }
   main { padding-bottom: 90px !important; }                                                   /* o botão + nunca cobre o fim da lista */
@@ -203,7 +204,7 @@
    As regras (passar pendentes para o dia seguinte, repetições, espera, etc.)
    são as MESMAS do arquivo do computador: o bloco abaixo é copiado de lá.
    ========================================================================= */
-const APP_VERSAO = "V1.00.13";          // versão do aplicativo do celular (aparece no menu e no rodapé)
+const APP_VERSAO = "V1.00.14";          // versão do aplicativo do celular (aparece no menu e no rodapé)
 let db = { versao: 1, atividades: [] };
 let view = { dia: null, aba: "dia", filtro: "" };
 function visible(a) { return !view.filtro || a.projeto === view.filtro; }
@@ -1206,7 +1207,10 @@ function renderDia() {
   if (key === t) {
     const tasks = own.filter(a => a.tipo !== "marco"), abertas = tasks.filter(a => !a.feita), feitas = tasks.filter(a => a.feita);
     html += `<div class="sum"><span>${abertas.length} pendente${abertas.length === 1 ? "" : "s"}</span><span>${feitas.length} de ${tasks.length} concluídas</span></div>`;
-    html += abertas.map(a => rowHtml(a, { dia: key })).join("") || `<div class="empty">Nada pendente para hoje. 🎉</div>`;
+    // ordem: a fazer → ⏳ aguardando resposta (meio caminho) → concluídas (ocultas, com "mostrar")
+    const fazer = abertas.filter(a => !a.aguardando), esperando = abertas.filter(a => a.aguardando);
+    html += fazer.map(a => rowHtml(a, { dia: key })).join("") || `<div class="empty">Nada a fazer para hoje. 🎉</div>`;
+    if (esperando.length) html += `<div class="sec sec-wait"><span>⏳ Aguardando resposta (${esperando.length})</span></div>` + esperando.map(a => rowHtml(a, { dia: key })).join("");
     if (feitas.length) {
       const ab = view.verFeitas;
       html += `<div class="sec sec-tg" id="tgFeitas"><span>✓ Concluídas hoje (${feitas.length})</span><button class="tg">${ab ? "▴ esconder" : "▾ mostrar"}</button></div>`;
