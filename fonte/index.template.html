@@ -1,0 +1,1036 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1620">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Agenda</title>
+<script src="config.js"></script>
+<style>
+  :root {
+    --bg: #0f1620; --cell: #121b27; --line: #26303d; --text: #e6e9ee; --muted: #7d8794;
+    --today: #f39a2e; --done: #5fc77a; --late: #ef5b5b; --badge: #1d2a3a; --badge-text: #6fb3ff;
+    --marco: #e5c07b; --wait: #b39ddb; --head: #3a3324; --head-text: #d9d2c0;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 15px; }
+  body { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
+  button { font: inherit; color: inherit; }
+
+  /* Topo */
+  header { position: sticky; top: 0; z-index: 10; background: var(--bg); border-bottom: 1px solid var(--line); padding-top: env(safe-area-inset-top); }
+  .bar { display: flex; align-items: center; gap: 4px; padding: 8px 8px 4px; }
+  .ib { background: none; border: 0; width: 40px; height: 40px; border-radius: 10px; font-size: 20px; display: grid; place-items: center; }
+  .ib:active { background: var(--badge); }
+  .ib.badge { position: relative; }
+  .ib .n { position: absolute; top: 3px; right: 2px; background: var(--today); color: #1b1206; border-radius: 9px; font-size: 10.5px; font-weight: 700; padding: 0 5px; line-height: 16px; }
+  .ib .n.late { background: var(--late); color: #fff; }
+  .dt { flex: 1; text-align: center; line-height: 1.15; }
+  .dt b { display: block; font-size: 17px; }
+  .dt small { color: var(--muted); font-size: 12.5px; }
+  .dt.hoje b { color: var(--today); }
+  .chips { display: flex; gap: 6px; overflow-x: auto; padding: 4px 10px 8px; scrollbar-width: none; }
+  .chips::-webkit-scrollbar { display: none; }
+  .chip { flex: none; border: 1px solid var(--line); background: var(--badge); border-radius: 16px; padding: 5px 11px; font-size: 13px; white-space: nowrap; }
+  .chip.on { border-color: var(--c, var(--today)); color: var(--c, var(--today)); font-weight: 600; background: color-mix(in srgb, var(--c, var(--today)) 14%, transparent); }
+  .sync { font-size: 11.5px; color: var(--muted); padding: 0 12px 6px; display: flex; gap: 8px; align-items: center; }
+  .sync.err { color: var(--late); }
+  .sync button { background: var(--today); color: #1b1206; border: 0; border-radius: 6px; padding: 3px 10px; font-weight: 600; font-size: 12px; }
+
+  /* Lista */
+  main { padding: 6px 0 20px; }
+  .sum { padding: 6px 14px 8px; color: var(--muted); font-size: 13px; display: flex; justify-content: space-between; }
+  .sec { padding: 14px 14px 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .6px; color: var(--head-text); display: flex; justify-content: space-between; }
+  .sec button { background: none; border: 0; color: var(--muted); font-size: 12px; text-transform: none; letter-spacing: 0; }
+  .sec-wait span { color: var(--wait); }
+  .sec-tg { justify-content: flex-start; gap: 10px; align-items: center; cursor: pointer; }   /* "mostrar" ao lado do título, longe do botão + */
+  .sec-tg .tg { color: var(--today); font-weight: 600; font-size: 12.5px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 8px; }
+  main { padding-bottom: 90px !important; }                                                   /* o botão + nunca cobre o fim da lista */
+  .row { display: flex; gap: 12px; align-items: flex-start; padding: 11px 14px; border-bottom: 1px solid #1a2431; }
+  .row:active { background: #151f2c; }
+  .row .ck { flex: none; width: 26px; height: 26px; border-radius: 50%; border: 2px solid #9aa4b1; background: none; margin-top: 1px; display: grid; place-items: center; padding: 0; }
+  .row.done .ck { background: var(--done); border-color: var(--done); }
+  .row.done .ck::after { content: ""; width: 10px; height: 5px; border: 2.5px solid #0f1620; border-top: 0; border-right: 0; transform: rotate(-45deg) translate(1px, -1px); }
+  .row.wait .ck { border-style: dashed; border-color: var(--wait); }
+  .row .ct { flex: 1; min-width: 0; }
+  .row .l1 { line-height: 1.35; overflow-wrap: anywhere; }
+  .row.done .l1 { color: var(--muted); text-decoration: line-through; }
+  .row .l2 { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; }
+  .row .wline { font-size: 12.5px; color: var(--wait); margin-top: 4px; line-height: 1.35; }
+  .row .wline b { color: var(--text); font-weight: 600; } .row .wline.hoje { color: #8fe39b; } .row .wline .over { color: var(--late); font-weight: 600; }
+  .row.faded { opacity: .55; }
+  .row.hist { opacity: .3; }
+  .row.hist .ck { border-width: 1.5px; }
+  .row.foco:not(.done) { background: rgba(229,192,123,.08); box-shadow: inset 3px 0 0 var(--marco); }
+  .row.marco { background: rgba(229,192,123,.08); box-shadow: inset 3px 0 0 var(--marco); }
+  .row.marco .l1 { color: var(--marco); font-weight: 600; }
+  .row.marco .flag { flex: none; width: 26px; text-align: center; color: var(--marco); font-size: 18px; }
+  .tag { display: inline-block; font-size: 11.5px; font-weight: 600; padding: 0 6px; border-radius: 4px; color: var(--c); border: 1px solid var(--c); margin-right: 6px; line-height: 18px; vertical-align: 1px; }
+  .pill { font-size: 11.5px; padding: 1px 7px; border-radius: 10px; background: var(--badge); color: var(--muted); white-space: nowrap; }
+  .pill.a1 { color: #e5c07b; } .pill.a2 { color: #f39a2e; } .pill.a3 { color: #fff; background: var(--late); }
+  .pill.p2 { color: #f39a2e; } .pill.p3 { color: #fff; background: var(--late); }
+  .pill.ok { color: var(--done); } .pill.w { color: var(--wait); } .pill.wh { color: #8fe39b; background: rgba(95,199,122,.14); } .pill.wl { color: #fff; background: var(--late); }
+  .pill.obs { color: var(--done); border: 1px solid var(--done); background: none; }
+  .ver { text-align: center; color: #4c5664; font-size: 11px; padding: 18px 0 4px; }
+  .empty { text-align: center; color: var(--muted); padding: 40px 20px; line-height: 1.6; }
+  .st { font-size: 12px; font-weight: 600; }
+  .st.done { color: var(--done); } .st.pend { color: var(--badge-text); } .st.late { color: var(--late); } .st.wait { color: var(--wait); } .st.marco { color: var(--marco); }
+
+  /* Busca */
+  .search { padding: 10px 12px; position: sticky; top: 0; }
+  .search input { width: 100%; background: #0b1119; color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 11px 12px; font: inherit; }
+  .search input:focus { border-color: var(--today); outline: none; }
+  mark { background: rgba(243,154,46,.35); color: inherit; border-radius: 2px; }
+
+  /* Botão + e abas */
+  #fab { position: fixed; right: 16px; bottom: calc(76px + env(safe-area-inset-bottom)); width: 58px; height: 58px; border-radius: 18px; border: 0;
+    background: var(--today); color: #1b1206; font-size: 30px; font-weight: 600; box-shadow: 0 6px 18px rgba(0,0,0,.45); z-index: 11; }
+  nav#tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 12; display: flex; background: #0c121a; border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+  nav#tabs button { flex: 1; background: none; border: 0; padding: 8px 0 9px; font-size: 20px; color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  nav#tabs button span { font-size: 11.5px; }
+  nav#tabs button.on { color: var(--today); }
+  nav#tabs .n { font-size: 10.5px; background: var(--wait); color: #17121f; border-radius: 8px; padding: 0 5px; margin-left: 3px; font-weight: 700; }
+
+  /* Folha (janela de baixo) */
+  .sheet { position: fixed; inset: 0; z-index: 30; }
+  .sheet[hidden] { display: none; }
+  .sh-bg { position: absolute; inset: 0; background: rgba(0,0,0,.55); }
+  html.folha-aberta, html.folha-aberta body { overflow: hidden; }
+  .sh { position: absolute; left: 0; right: 0; bottom: 0; max-height: 92vh; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; background: #151e2b; border-radius: 18px 18px 0 0;
+    padding: 8px 16px calc(18px + env(safe-area-inset-bottom)); box-shadow: 0 -10px 30px rgba(0,0,0,.5); }
+  .sh::before { content: ""; display: block; width: 40px; height: 4px; border-radius: 2px; background: #3a4554; margin: 2px auto 10px; }
+  .sh h2 { font-size: 18px; margin: 4px 0 12px; }
+  .f { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; font-size: 12.5px; color: var(--muted); }
+  .f input, .f select, .f textarea { background: #0b1119; color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 11px 12px; font: inherit; font-size: 15px; color-scheme: dark; width: 100%; }
+  .f textarea { min-height: 70px; resize: vertical; }
+  .f input:focus, .f select:focus, .f textarea:focus { border-color: var(--today); outline: none; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .tog { display: flex; align-items: center; gap: 10px; padding: 10px 0; font-size: 15px; }
+  .tog input { width: 22px; height: 22px; accent-color: var(--today); }
+  .box { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; }
+  .box h3 { margin: 0 0 8px; font-size: 13px; color: var(--head-text); }
+  .ckl { list-style: none; margin: 0; padding: 0; }
+  .ckl li { display: flex; gap: 10px; align-items: center; padding: 6px 0; border-bottom: 1px solid #1d2734; }
+  .ckl li input { width: 22px; height: 22px; accent-color: var(--done); flex: none; }
+  .ckl li span { flex: 1; overflow-wrap: anywhere; }
+  .ckl li.ok span { color: var(--muted); text-decoration: line-through; }
+  .ckl li button { background: none; border: 0; color: var(--muted); font-size: 18px; }
+  .btns { display: flex; gap: 8px; margin-top: 8px; }
+  .btn { flex: 1; border: 1px solid var(--line); background: var(--badge); border-radius: 12px; padding: 13px; font-weight: 600; font-size: 15px; }
+  .btn.pri { background: var(--today); border-color: var(--today); color: #1b1206; }
+  .btn.dang { color: var(--late); border-color: #4a2a2a; background: none; }
+  .btn.wt { background: rgba(179,157,219,.14); border-color: var(--wait); color: var(--wait); }
+  .btn.sm { flex: none; padding: 8px 12px; font-size: 13px; }
+  .quick { display: flex; gap: 6px; margin: 2px 0 4px; }
+  .quick .qb { flex: 1; border: 1px solid var(--wait); background: rgba(179,157,219,.10); color: var(--wait); border-radius: 10px; padding: 10px 0; font-weight: 600; font-size: 13.5px; }
+  .quick .qb:active { background: var(--wait); color: #17121f; }
+  .quick .qb[data-bd="0"] { border-color: var(--line); color: var(--muted); background: none; }
+  .pr-info { font-size: 12.5px; color: var(--muted); line-height: 1.45; margin-bottom: 10px; min-height: 18px; }
+  .pr-info b { color: var(--wait); }
+  .note { font-size: 12.5px; color: var(--muted); line-height: 1.5; margin: 4px 0 10px; }
+  .menu button { display: block; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line); padding: 15px 4px; font-size: 15px; }
+  .alist { list-style: none; margin: 0; padding: 0; }
+  .alist li { padding: 10px 2px; border-bottom: 1px solid var(--line); line-height: 1.4; font-size: 14px; }
+  .alist .w { color: var(--late); font-weight: 600; } .alist .s { color: #f39a2e; font-weight: 600; }
+
+  /* Tela inicial / configuração */
+  #setup { position: fixed; inset: 0; z-index: 40; background: var(--bg); overflow-y: auto; padding: calc(24px + env(safe-area-inset-top)) 20px 30px; }
+  #setup[hidden] { display: none; }
+  #setup h1 { font-size: 24px; margin: 0 0 6px; }
+  #setup p { color: var(--muted); line-height: 1.55; }
+  #setup .err { color: var(--late); margin-top: 10px; }
+  /* busca: frase pronta */
+  .bs-h { font-size: 12px; color: var(--muted); margin-top: 3px; line-height: 1.4; }
+  .bs-acts { display: flex; gap: 6px; margin-top: 7px; }
+  .bs-acts button { border: 1px solid var(--line); background: var(--badge); border-radius: 8px; padding: 6px 10px; font-size: 12.5px; font-weight: 600; }
+  .st.done { color: var(--done); }
+  /* briefing */
+  .brl button { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line); padding: 13px 4px; font-size: 15px; }
+  .brl .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+  .brl .nm { flex: 1; } .brl small { color: var(--muted); font-size: 12px; }
+  .brs { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; }
+  .brs h3 { margin: 0 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .5px; color: var(--head-text); }
+  .brc { padding: 6px 0; border-bottom: 1px solid #1d2734; }
+  .brc:last-child { border-bottom: 0; }
+  .brc .r { font-size: 12px; color: var(--muted); }
+  .brc .v { font-size: 14.5px; line-height: 1.45; overflow-wrap: anywhere; }
+  .brc .v.cp:active, .brx.cp:active { background: rgba(95,199,122,.2); }
+  .falta { color: #5b6573; font-style: italic; font-size: 13px; }
+  .brrow { padding: 7px 0; border-bottom: 1px solid #1d2734; }
+  .brrow:last-child { border-bottom: 0; }
+  .brx { font-size: 14px; line-height: 1.5; white-space: normal; }
+  #nTxt { min-height: 55vh; font-family: inherit; line-height: 1.5; }
+  #snack { position: fixed; left: 12px; right: 12px; bottom: calc(76px + env(safe-area-inset-bottom)); z-index: 50; background: #22303f; border: 1px solid var(--line);
+    border-radius: 12px; padding: 12px 14px; display: none; align-items: center; gap: 10px; box-shadow: 0 8px 22px rgba(0,0,0,.5); }
+  #snack.on { display: flex; }
+  #snack span { flex: 1; font-size: 14px; }
+  #snack button { background: none; border: 0; color: var(--today); font-weight: 700; font-size: 14px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="bar" id="barDia">
+    <button class="ib" id="prev" aria-label="Dia anterior">‹</button>
+    <div class="dt" id="dayLabel"></div>
+    <button class="ib" id="next" aria-label="Próximo dia">›</button>
+    <button class="ib badge" id="mk" aria-label="Marcos">⚑</button>
+    <button class="ib badge" id="bell" aria-label="Avisos">🔔</button>
+    <button class="ib" id="menu" aria-label="Menu">⋮</button>
+  </div>
+  <div class="chips" id="projChips"></div>
+  <div class="sync" id="sync"></div>
+</header>
+
+<main id="main"></main>
+<button id="fab" aria-label="Nova atividade">+</button>
+<nav id="tabs">
+  <button data-t="dia" class="on">📅<span>Dia</span></button>
+  <button data-t="wait">⏳<span id="tabWait">Aguardando</span></button>
+  <button data-t="busca">🔎<span>Buscar</span></button>
+</nav>
+
+<div class="sheet" id="sheet" hidden><div class="sh-bg"></div><div class="sh" id="sh"></div></div>
+<div id="snack"><span></span><button></button></div>
+
+<div id="setup" hidden></div>
+
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script src="https://apis.google.com/js/api.js" async defer></script>
+<script>
+/* =========================================================================
+   Agenda de Atividades — versão para celular
+   Os dados ficam no mesmo atividades.json do Google Drive usado no computador.
+   As regras (passar pendentes para o dia seguinte, repetições, espera, etc.)
+   são as MESMAS do arquivo do computador: o bloco abaixo é copiado de lá.
+   ========================================================================= */
+const APP_VERSAO = "V1.00.19";          // versão do aplicativo do celular (aparece no menu e no rodapé)
+let db = { versao: 1, atividades: [] };
+let view = { dia: null, aba: "dia", filtro: "" };
+function visible(a) { return !view.filtro || a.projeto === view.filtro; }
+
+/*__CORE__*/
+
+/* ------------------------- Configuração e login ------------------------- */
+const CACHE = "agenda-mobile-cache-v1";
+const CONF = (() => {
+  const c = window.AGENDA_CONFIG || {};
+  let local = {};
+  try { local = JSON.parse(localStorage.getItem("agenda-mobile-conf")) || {}; } catch (e) {}
+  const pick = k => (c[k] && !String(c[k]).startsWith("COLE_")) ? c[k] : local[k];
+  return { clientId: pick("clientId"), apiKey: pick("apiKey"), projectNumber: pick("projectNumber") };
+})();
+const SCOPE = "https://www.googleapis.com/auth/drive.file";
+let token = null, tokenExp = 0, tokenClient = null, fileId = localStorage.getItem("agenda-mobile-file") || null, fileName = localStorage.getItem("agenda-mobile-file-name") || "atividades.json";
+let baseText = null, version = null, pendente = false, pendCount = 0, salvando = Promise.resolve(), ultimaSync = null;
+
+try {
+  const t = JSON.parse(sessionStorage.getItem("agenda-mobile-token"));
+  if (t && t.exp > Date.now() + 60000) { token = t.v; tokenExp = t.exp; }
+} catch (e) {}
+
+function whenLoaded(test) { return new Promise(res => { const t = setInterval(() => { if (test()) { clearInterval(t); res(); } }, 100); }); }
+
+async function initAuth() {
+  await whenLoaded(() => window.google && google.accounts && google.accounts.oauth2);
+  tokenClient = google.accounts.oauth2.initTokenClient({
+    client_id: CONF.clientId, scope: SCOPE,
+    callback: async r => {
+      if (r.error) { setSync("err", "Não foi possível entrar: " + r.error); return; }
+      token = r.access_token;
+      tokenExp = Date.now() + (r.expires_in || 3600) * 1000;
+      sessionStorage.setItem("agenda-mobile-token", JSON.stringify({ v: token, exp: tokenExp }));
+      renovando = false;
+      await depoisDoLogin();
+    }
+  });
+}
+// o login do Google vale ~1 hora; considera vencido 1 minuto antes
+function loginValido() { if (token && tokenExp && Date.now() > tokenExp - 60000) { token = null; sessionStorage.removeItem("agenda-mobile-token"); } return !!token; }
+function login() {
+  if (!tokenClient) { setSync("err", "Ainda carregando o Google… tente de novo em instantes."); return; }
+  tokenClient.requestAccessToken({ prompt: "" });
+}
+
+/* ------------------------------ Google Drive ------------------------------ */
+async function api(url, opts = {}) {
+  if (!loginValido()) throw Object.assign(new Error("sem login"), { auth: true });
+  const r = await fetch(url, { ...opts, headers: { ...(opts.headers || {}), Authorization: "Bearer " + token } });
+  if (r.status === 401) { token = null; sessionStorage.removeItem("agenda-mobile-token"); throw Object.assign(new Error("sessão expirada"), { auth: true }); }
+  if (!r.ok) throw new Error(`Drive respondeu ${r.status}`);
+  return r;
+}
+const DRIVE = "https://www.googleapis.com/drive/v3/files";
+async function meta() { return (await api(`${DRIVE}/${fileId}?fields=id,name,version,modifiedTime,trashed`)).json(); }
+async function baixar() {
+  const m = await meta();
+  const txt = (await (await api(`${DRIVE}/${fileId}?alt=media`)).text()).trim();
+  return { m, txt };
+}
+async function enviar(texto) {
+  const r = await api(`https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=media&fields=version,modifiedTime`, {
+    method: "PATCH", headers: { "Content-Type": "application/json" }, body: texto });
+  return r.json();
+}
+async function procurarArquivo() {
+  const q = encodeURIComponent("name='atividades.json' and trashed=false");
+  const r = await (await api(`${DRIVE}?q=${q}&fields=files(id,name,modifiedTime)&spaces=drive`)).json();
+  return r.files || [];
+}
+async function escolherNoDrive() {
+  await whenLoaded(() => window.gapi);
+  await new Promise(res => gapi.load("picker", res));
+  return new Promise(res => {
+    const v = new google.picker.DocsView(google.picker.ViewId.DOCS).setMimeTypes("application/json,text/plain").setMode(google.picker.DocsViewMode.LIST);
+    const p = new google.picker.PickerBuilder().addView(v).setOAuthToken(token).setDeveloperKey(CONF.apiKey).setAppId(CONF.projectNumber)
+      .setTitle("Escolha o atividades.json").setLocale("pt-BR")
+      .setCallback(d => {
+        if (d.action === google.picker.Action.PICKED) res(d.docs[0]);
+        else if (d.action === google.picker.Action.CANCEL) res(null);
+      }).build();
+    p.setVisible(true);
+  });
+}
+
+// Login vencido? O primeiro toque em qualquer lugar do app já renova (o Google exige um toque para abrir a janela de login).
+let renovando = false;
+document.addEventListener("click", e => {
+  if (renovando || loginValido() || !tokenClient || !fileId || !navigator.onLine) return;
+  if (!document.getElementById("setup").hidden) return;           // a tela de entrada tem o próprio botão
+  if (e.target.closest("#syncBtn")) return;                       // o botão Entrar já faz isso
+  renovando = true;
+  setSync("", "Renovando o acesso ao Google…");
+  login();
+  setTimeout(() => { renovando = false; }, 20000);
+}, true);
+
+/* ------------------------------ Sincronização ------------------------------ */
+function guardarCache() {
+  try { localStorage.setItem(CACHE, JSON.stringify({ db, baseText, version, pendente, pendCount, fileId })); } catch (e) {}
+}
+function setSync(kind, text, acao) {
+  const el = document.getElementById("sync");
+  el.className = "sync " + (kind || "");
+  el.innerHTML = `<span>${text}</span>` + (acao ? `<button id="syncBtn">${acao}</button>` : "");
+  if (acao) document.getElementById("syncBtn").onclick = () => login();
+}
+function hhmm(d = new Date()) { return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; }
+function statusOk() { setSync("", `✓ Salvo no Drive${ultimaSync ? " às " + hhmm(ultimaSync) : ""}`); }
+
+async function carregar() {
+  setSync("", "Carregando do Drive…");
+  const { m, txt } = await baixar();
+  if (m.trashed) throw new Error("O arquivo está na lixeira do Drive.");
+  fileName = m.name; localStorage.setItem("agenda-mobile-file-name", fileName);
+  const remoto = normalizeDb(txt ? JSON.parse(txt) : null);
+  if (pendente && baseText) db = mergeDb(JSON.parse(baseText), db, remoto);   // alterações feitas sem conexão/sem login
+  else db = remoto;
+  baseText = txt; version = m.version;
+  const mudou = rollover();
+  ultimaSync = new Date();
+  guardarCache();
+  render();
+  if (mudou || pendente) await salvar(); else statusOk();
+}
+
+function aguardando() { return pendCount ? `⏳ ${pendCount} alteraç${pendCount === 1 ? "ão" : "ões"} aguardando envio` : ""; }
+function salvar() {
+  pendente = true; guardarCache();
+  if (!navigator.onLine) { setSync("err", `${aguardando() || "Sem internet"} — guardadas neste celular; vão para o Drive quando a internet voltar.`); return salvando; }
+  if (!loginValido()) { setSync("err", `${aguardando() || "Login do Google vencido"} — toque em qualquer lugar ou em Entrar para enviar.`, "Entrar"); return salvando; }
+  setSync("", "Salvando…");
+  salvando = salvando.then(async () => {
+    try {
+      const m = await meta();
+      if (m.version !== version) {                       // mudou no computador desde a última leitura: junta
+        const txt = (await (await api(`${DRIVE}/${fileId}?alt=media`)).text()).trim();
+        db = mergeDb(baseText ? JSON.parse(baseText) : null, db, normalizeDb(JSON.parse(txt)));
+        rollover(); render();
+      }
+      db.atualizadoEm = new Date().toISOString();
+      const texto = JSON.stringify(db, null, 2);
+      const r = await enviar(texto);
+      baseText = texto; version = r.version; pendente = false; pendCount = 0; ultimaSync = new Date();
+      guardarCache(); statusOk();
+    } catch (e) {
+      console.error(e);
+      if (e.auth) setSync("err", `${aguardando() || "Login do Google vencido"} — toque em qualquer lugar ou em Entrar para enviar.`, "Entrar");
+      else setSync("err", `${aguardando()} Não consegui salvar no Drive (${e.message}). Vou tentar de novo.`);
+    }
+  });
+  return salvando;
+}
+
+// voltou para o app: busca alterações feitas no computador
+async function conferirRemoto() {
+  if (!token || !fileId || !navigator.onLine) return;
+  try {
+    await salvando;
+    if (pendente) { await salvar(); return; }
+    const m = await meta();
+    if (m.version !== version) await carregar();
+    else if (rollover()) await salvar();
+    else render();
+  } catch (e) { if (e.auth) setSync("err", "Entre de novo com o Google para sincronizar.", "Entrar"); }
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) conferirRemoto(); });
+window.addEventListener("online", () => conferirRemoto());
+setInterval(() => { if (!document.hidden) conferirRemoto(); }, 60000);
+
+async function depoisDoLogin() {
+  document.getElementById("setup").hidden = true;
+  try {
+    if (!fileId) {
+      setSync("", "Procurando o atividades.json…");
+      const fs = await procurarArquivo();
+      if (fs.length === 1) usarArquivo(fs[0].id, fs[0].name);
+      else { telaEscolherArquivo(fs.length > 1); return; }
+    }
+    await carregar();
+  } catch (e) {
+    console.error(e);
+    if (e.auth) setSync("err", "Entre com o Google para continuar.", "Entrar");
+    else if (/404/.test(e.message)) { fileId = null; localStorage.removeItem("agenda-mobile-file"); telaEscolherArquivo(false); }
+    else setSync("err", "Erro: " + e.message);
+  }
+}
+function usarArquivo(id, nome) {
+  fileId = id; fileName = nome || "atividades.json";
+  localStorage.setItem("agenda-mobile-file", id); localStorage.setItem("agenda-mobile-file-name", fileName);
+}
+
+/* ------------------------------ Telas iniciais ------------------------------ */
+function telaConfig(msg = "") {
+  const s = document.getElementById("setup");
+  s.hidden = false;
+  s.innerHTML = `<h1>📅 Agenda <small style="font-size:12px;color:var(--muted);font-weight:400">${APP_VERSAO}</small></h1>
+    <p>Falta configurar a ligação com o Google. Normalmente isso já vem no arquivo <b>config.js</b> do GitHub. Se preferir, cole aqui os três dados do Google Cloud (só precisa fazer uma vez neste aparelho).</p>
+    <div class="f">Client ID<input id="cfC" value="${esc(CONF.clientId || "")}" placeholder="…apps.googleusercontent.com"></div>
+    <div class="f">Chave de API<input id="cfK" value="${esc(CONF.apiKey || "")}" placeholder="AIza…"></div>
+    <div class="f">Número do projeto<input id="cfP" value="${esc(CONF.projectNumber || "")}" inputmode="numeric"></div>
+    <button class="btn pri" id="cfOk" style="width:100%">Salvar e continuar</button>
+    <div class="err">${esc(msg)}</div>`;
+  document.getElementById("cfOk").onclick = () => {
+    const v = { clientId: document.getElementById("cfC").value.trim(), apiKey: document.getElementById("cfK").value.trim(), projectNumber: document.getElementById("cfP").value.trim() };
+    if (!v.clientId || !v.apiKey || !v.projectNumber) return telaConfig("Preencha os três campos.");
+    localStorage.setItem("agenda-mobile-conf", JSON.stringify(v));
+    location.reload();
+  };
+}
+function telaEntrar() {
+  const s = document.getElementById("setup");
+  s.hidden = false;
+  s.innerHTML = `<h1>📅 Agenda <small style="font-size:12px;color:var(--muted);font-weight:400">${APP_VERSAO}</small></h1>
+    <p>Entre com a <b>mesma conta Google</b> onde está o seu <b>atividades.json</b>. O aplicativo só consegue ver esse arquivo — não tem acesso ao resto do seu Drive.</p>
+    <button class="btn pri" id="go" style="width:100%">Entrar com Google</button>
+    ${db.atividades.length ? `<p class="note" style="margin-top:16px">Você também pode <a href="#" id="offline" style="color:var(--today)">ver a última cópia guardada neste celular</a> (só leitura até entrar).</p>` : ""}`;
+  document.getElementById("go").onclick = login;
+  const off = document.getElementById("offline");
+  if (off) off.onclick = e => { e.preventDefault(); s.hidden = true; render(); setSync("err", "Mostrando a cópia guardada. Entre para sincronizar.", "Entrar"); };
+}
+function telaEscolherArquivo(varios) {
+  const s = document.getElementById("setup");
+  s.hidden = false;
+  s.innerHTML = `<h1>📂 Escolha o arquivo</h1>
+    <p>${varios ? "Encontrei mais de um <b>atividades.json</b>." : "Na primeira vez, é preciso apontar qual é o seu <b>atividades.json</b> no Drive."}
+    Toque no botão e escolha o arquivo que está na sua pasta (a mesma do computador).</p>
+    <button class="btn pri" id="pick" style="width:100%">Escolher no Google Drive</button>
+    <p class="note" style="margin-top:14px">Se a janela de escolha não abrir bem no celular, faça este passo uma vez pelo computador, abrindo este mesmo endereço no Chrome. Depois disso o celular encontra o arquivo sozinho.</p>`;
+  document.getElementById("pick").onclick = async () => {
+    try {
+      const d = await escolherNoDrive();
+      if (!d) return;
+      usarArquivo(d.id, d.name);
+      s.hidden = true;
+      await carregar();
+    } catch (e) { console.error(e); s.querySelector("p").insertAdjacentHTML("afterend", `<p class="err">${esc(e.message)}</p>`); }
+  };
+}
+
+/* ------------------------------ Ações ------------------------------ */
+let undoSnap = null;
+function act(fn, msg) {
+  const antes = JSON.stringify(db);
+  fn();
+  pendCount++;
+  rollover();
+  render();
+  salvar();
+  if (msg) snack(msg, "Desfazer", () => { db = JSON.parse(antes); rollover(); render(); salvar(); });
+}
+let snackT = null;
+function snack(msg, acao, fn) {
+  const s = document.getElementById("snack");
+  s.querySelector("span").textContent = msg;
+  const b = s.querySelector("button");
+  b.textContent = acao || ""; b.style.display = acao ? "" : "none";
+  b.onclick = () => { s.classList.remove("on"); fn && fn(); };
+  s.classList.add("on");
+  clearTimeout(snackT); snackT = setTimeout(() => s.classList.remove("on"), 5000);
+}
+function toggleFeita(a) {
+  const t = iso(today0());
+  if (!a.feita && a.check && a.check.some(c => !c.ok) &&
+      !confirm(`Ainda há ${a.check.filter(c => !c.ok).length} item(ns) do checklist sem marcar. Concluir mesmo assim?`)) return;
+  act(() => {
+    a.feita = !a.feita;
+    if (a.feita) { delete a.foco; a.concluidaEm = new Date().toISOString(); if (a.data > t) a.data = t; }
+    else {
+      delete a.concluidaEm;
+      db.atividades = db.atividades.filter(x => !(x.origem === a.id && x.aguardando && !x.feita));
+      delete a.pedido;
+    }
+  }, a.feita ? "Desmarcada." : "Concluída ✓");
+  if (a.feita) vincAoConcluirCel(a);
+}
+// 📒 atividade vinculada ao briefing: pergunta os dados ao concluir (tudo opcional)
+function vincAoConcluirCel(a) {
+  if (!a.brVinc) return;
+  const k = a.brVinc.k, d = vincDef(a.brVinc.v); if (!d || !(db.briefings || {})[k]) return;
+  if (vincPreenchido(k, d)) { snack(`📒 O briefing de ${k} já tem ${d.nome} — mantido.`); return; }
+  const hoje = iso(today0()), f = (id, rot, extra = "") => `<div class="f">${rot}<input id="${id}" ${extra}></div>`;
+  let campos = "";
+  if (d.tipo === "doc") campos = f("vcNum", "Número do documento", `placeholder="opcional"`) + f("vcData", "Data de emissão", `type="date" value="${hoje}"`) + f("vcVal", "Validade", `placeholder="opcional"`);
+  else if (d.tipo === "evento") campos = f("vcData", "Data", `type="date" value="${hoje}"`);
+  else if (d.tipo === "numero") campos = f("vcNum", "Número", `placeholder="opcional"`);
+  else if (d.tipo === "seguro") campos = f("vcNum", "Nº da apólice") + f("vcSeg", "Seguradora", `placeholder="opcional"`) + f("vcVig", "Vigência", `placeholder="opcional"`);
+  else campos = `<div class="f">Apólice<select id="vcAp">${segurosComApolice(k).map(x => `<option value="${esc(x.apolice)}">${esc(x.tipo)} · ${esc(x.apolice)}</option>`).join("")}</select></div>` +
+    f("vcData", "Data do endosso", `type="date" value="${hoje}"`) + f("vcMot", "Motivo do endosso", `placeholder="opcional"`) + f("vcNE", "Nº do endosso", `placeholder="opcional"`);
+  setTimeout(() => {
+    abrirFolha(`<h2>📒 ${esc(d.nome)}</h2><p class="note">${tagHtml(k)} Atividade concluída. Preencha o que tiver para o briefing — tudo é opcional.</p>${campos}
+      <div class="btns"><button class="btn" id="vcPular">Pular</button><button class="btn pri" id="vcOk">Salvar no briefing</button></div>`);
+    const val = id => { const el = document.getElementById(id); return el ? el.value.trim() : ""; };
+    document.getElementById("vcPular").onclick = () => { fecharFolha(); snack(`📒 ${d.nome} continua "a preencher" no briefing.`); };
+    document.getElementById("vcOk").onclick = () => {
+      const vals = { num: val("vcNum"), data: val("vcData"), validade: val("vcVal"), seguradora: val("vcSeg"), vigencia: val("vcVig"), apolice: val("vcAp"), motivo: val("vcMot"), numEnd: val("vcNE") };
+      fecharFolha();
+      let feito = "";
+      act(() => { feito = aplicarVinculo(k, d, vals); });
+      snack(feito ? `📒 Briefing atualizado: ${feito}` : "Nada foi preenchido no briefing.");
+    };
+  }, 80);
+}
+
+/* ------------------------------ Desenho ------------------------------ */
+const DIAS_LONGOS = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
+function tagHtml(p) { return p ? `<span class="tag" style="--c:${colorOf(p)}">${esc(p)}</span>` : ""; }
+function pills(a, dayKey) {
+  const t = iso(today0()), c = cfg(), out = [];
+  if (a.foco && !a.feita) out.push(`<span class="pill" style="color:var(--marco)">⭐ foco</span>`);
+  if (isRec(a)) out.push(`<span class="pill">🔁</span>`);
+  if (a.dataOriginal && a.dataOriginal !== a.data && !a.feita && !a.aguardando) {
+    const d = daysBetween(a.dataOriginal, t);
+    out.push(`<span class="pill ${d >= c.idadeVermelha ? "a3" : d >= c.idadeLaranja ? "a2" : "a1"}">↻ ${d}d</span>`);
+  }
+  if (a.brVinc && !a.feita) out.push(`<span class="pill" title="Vinculada ao briefing">📒</span>`);
+  if (a.prazo && !a.feita) { const p = prazoInfo(a); out.push(`<span class="pill ${p.lvl}">⏰ ${br(a.prazo)} · ${p.txt}</span>`); }
+  if (a.check && a.check.length) { const ok = a.check.filter(x => x.ok).length; out.push(`<span class="pill ${ok === a.check.length ? "ok" : ""}">☑ ${ok}/${a.check.length}</span>`); }
+  let espera = "";
+  if (a.aguardando && !a.feita) {           // mesma frase do computador: aguardando X · pedido há N dias · resposta até dd/mm
+    const w = a.aguardando, dia = dayKey || t, dias = Math.max(0, daysBetween(w.desde, t));
+    const ha = dias === 0 ? "hoje" : dias === 1 ? "há 1 dia" : `há ${dias} dias`;
+    let cobrar = "", cls = "";
+    if (w.ate) {
+      const n = daysBetween(dia, w.ate);
+      if (n < 0) { cobrar = ` · <span class="over">⚠ era para ter vindo em ${br(w.ate)}</span>`; cls = " late"; }
+      else if (n === 0) { cobrar = " · resposta prevista para hoje"; cls = " hoje"; }
+      else cobrar = ` · resposta até ${n === 1 && dia === t ? "amanhã" : br(w.ate)}`;
+    }
+    espera = `<div class="wline${cls}">aguardando <b>${esc(w.quem || "resposta")}</b> · pedido ${ha}${cobrar}</div>`;
+  }
+  if (a.pedido && a.feita) out.push(`<span class="pill">pedido a ${esc(a.pedido.quem || "—")} · até ${br(a.pedido.ate)}</span>`);
+  if (a.anexos && a.anexos.length) out.push(`<span class="pill" style="color:#7fdbff">📎 ${a.anexos.length}</span>`);
+  if (a.obs) out.push(`<span class="pill obs">📝</span>`);
+  return (out.length ? `<div class="l2">${out.join("")}</div>` : "") + espera;
+}
+function rowHtml(a, opts = {}) {
+  if (a.tipo === "marco") return `<div class="row marco" data-id="${a.id}"><span class="flag">⚑</span><div class="ct"><div class="l1">${tagHtml(a.projeto)}${esc(a.titulo)}</div>` +
+    (opts.mc ? `<div class="l2"><span class="pill" style="background:var(--marco);color:#1b1206;font-weight:700">${faltamTxt(opts.mc.n)} · ${br(opts.mc.d)}${a.anual ? " 🔁" : ""}</span></div>` : pills(a)) + `</div></div>`;
+  if (a.preview) return `<div class="row faded"><button class="ck" disabled style="border-style:dotted"></button><div class="ct"><div class="l1">${tagHtml(a.rec.projeto)}🔁 ${esc(a.rec.titulo)}</div><div class="l2"><span class="pill">${esc(ruleText(a.rec.regra))}</span></div></div></div>`;
+  const cls = ["row", a.feita && "done", a.aguardando && !a.feita && "wait", a.foco && "foco", opts.faded && "faded", opts.hist && "hist"].filter(Boolean).join(" ");
+  const titulo = opts.hl ? opts.hl(a.titulo) : esc(a.titulo);
+  return `<div class="${cls}" data-id="${a.id}"${opts.hist ? ' data-hist="1"' : ""}><button class="ck" aria-label="Concluir"></button>
+    <div class="ct"><div class="l1">${tagHtml(a.projeto)}${a.aguardando && !a.feita ? "⏳ " : ""}${titulo}</div>${pills(a, opts.dia)}${opts.extra || ""}</div></div>`;
+}
+
+function render() {
+  const t = iso(today0());
+  if (!view.dia) view.dia = t;
+  // cabeçalho
+  const d = new Date(view.dia + "T00:00"), hol = holidays(d.getFullYear())[view.dia];
+  const rel = view.dia === t ? "Hoje" : view.dia === iso(addDays(today0(), 1)) ? "Amanhã" : view.dia === iso(addDays(today0(), -1)) ? "Ontem" : DIAS_LONGOS[d.getDay()];
+  const lab = document.getElementById("dayLabel");
+  lab.className = "dt" + (view.dia === t ? " hoje" : "");
+  lab.innerHTML = `<b>${rel}${view.dia !== t ? ` <span style="font-size:12px;color:var(--today)">· voltar a hoje</span>` : ""}</b><small>${d.getDate()} de ${MESES[d.getMonth()]} de ${d.getFullYear()}${hol ? " · " + hol : ""}</small>`;
+  document.getElementById("barDia").style.visibility = view.aba === "dia" ? "visible" : "hidden";
+  // empreendimentos
+  const projs = allProjects();
+  if (view.filtro && !projs.includes(view.filtro)) view.filtro = "";
+  document.getElementById("projChips").innerHTML = `<button class="chip ${!view.filtro ? "on" : ""}" data-p="">Todos</button>` +
+    projs.map(p => `<button class="chip ${view.filtro === p ? "on" : ""}" style="--c:${colorOf(p)}" data-p="${esc(p)}">${esc(p)}</button>`).join("");
+  // avisos e abas
+  const al = alertsList(), bell = document.getElementById("bell");
+  bell.innerHTML = "🔔" + (al.length ? `<span class="n ${al.some(x => x.nivel === 0) ? "late" : ""}">${al.length}</span>` : "");
+  const nm = marcosEmAviso().length;
+  document.getElementById("mk").innerHTML = `<span style="color:var(--marco)">⚑</span>` + (nm ? `<span class="n" style="background:var(--marco)">${nm}</span>` : "");
+  const nw = db.atividades.filter(a => a.aguardando && !a.feita).length;
+  document.getElementById("tabWait").innerHTML = "Aguardando" + (nw ? `<span class="n">${nw}</span>` : "");
+  document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.t === view.aba));
+  document.getElementById("fab").style.display = view.aba === "busca" ? "none" : "";
+  const main = document.getElementById("main");
+  if (view.aba === "wait") main.innerHTML = renderWait();
+  else if (view.aba === "busca") renderBusca(main);
+  else main.innerHTML = renderDia();
+  if (view.aba !== "busca") main.insertAdjacentHTML("beforeend", `<div class="ver">Agenda ${APP_VERSAO}</div>`);
+}
+
+function renderDia() {
+  const t = iso(today0()), key = view.dia;
+  const own = sortList(db.atividades.filter(a => a.data === key && visible(a)));
+  // hoje: marcos chegando (período de aviso) com contagem regressiva; outros dias: os marcos daquele dia
+  let html = key === t ? marcosEmAviso(t).map(x => rowHtml(x.a, { mc: x })).join("") : marcosDoDia(key).map(a => rowHtml(a)).join("");
+  if (key === t) {
+    const tasks = own.filter(a => a.tipo !== "marco"), abertas = tasks.filter(a => !a.feita), feitas = tasks.filter(a => a.feita);
+    html += `<div class="sum"><span>${abertas.length} pendente${abertas.length === 1 ? "" : "s"}</span><span>${feitas.length} de ${tasks.length} concluídas</span></div>`;
+    // ordem: a fazer → ⏳ aguardando resposta (meio caminho) → concluídas (ocultas, com "mostrar")
+    const fazer = abertas.filter(a => !a.aguardando), esperando = abertas.filter(a => a.aguardando);
+    html += fazer.map(a => rowHtml(a, { dia: key })).join("") || `<div class="empty">Nada a fazer para hoje. 🎉</div>`;
+    if (esperando.length) html += `<div class="sec sec-wait"><span>⏳ Aguardando resposta (${esperando.length})</span></div>` + esperando.map(a => rowHtml(a, { dia: key })).join("");
+    if (feitas.length) {
+      const ab = view.verFeitas;
+      html += `<div class="sec sec-tg" id="tgFeitas"><span>✓ Concluídas hoje (${feitas.length})</span><button class="tg">${ab ? "▴ esconder" : "▾ mostrar"}</button></div>`;
+      if (ab) html += feitas.map(a => rowHtml(a, { dia: key })).join("");
+    }
+  } else if (key > t) {
+    const reps = db.atividades.filter(a => a.tipo !== "marco" && !a.feita && a.data && a.data >= t && a.data < key && visible(a));
+    const prev = recurringPreviews(key);
+    const lista = sortList([...reps, ...own.filter(a => a.tipo !== "marco"), ...prev]);
+    html += `<div class="sum"><span>${lista.length} atividade${lista.length === 1 ? "" : "s"} para este dia</span><span>${reps.length} vêm de antes</span></div>`;
+    html += lista.map(a => a.preview ? rowHtml(a) : rowHtml(a, { faded: a.data !== key, dia: key })).join("") ||
+      `<div class="empty">Nada programado.<br>Toque em <b>+</b> para agendar algo para este dia.</div>`;
+  } else {
+    const feitas = db.atividades.filter(a => a.tipo !== "marco" && a.feita && doneDate(a) === key && visible(a));
+    const abertas = db.atividades.filter(a => a.tipo !== "marco" && visible(a) && startDate(a) && startDate(a) <= key && (!a.feita || doneDate(a) > key));
+    html += `<div class="sum"><span>Histórico</span><span>${feitas.length} concluída${feitas.length === 1 ? "" : "s"} · ${abertas.length} em aberto</span></div>`;
+    html += sortList(feitas).map(a => rowHtml(a, { dia: key })).join("");
+    if (abertas.length) html += `<div class="sec"><span>Estavam em aberto neste dia (${abertas.length})</span></div>` + sortList(abertas).map(a => rowHtml(a, { hist: true, dia: key })).join("");
+    if (!feitas.length && !abertas.length) html += `<div class="empty">Nada registrado neste dia.</div>`;
+  }
+  return html;
+}
+function renderWait() {
+  const t = iso(today0());
+  const l = db.atividades.filter(a => a.aguardando && !a.feita && visible(a))
+    .sort((a, b) => (a.aguardando.ate || "").localeCompare(b.aguardando.ate || ""));
+  return `<div class="sec"><span>⏳ Aguardando resposta (${l.length})</span></div>` +
+    (l.map(a => rowHtml(a)).join("") ||
+     `<div class="empty">Nenhum pedido aguardando resposta.<br>Abra uma atividade e toque em <b>⏳ Fiz o pedido</b>.</div>`);
+}
+let buscaQ = "";
+function renderBusca(main) {
+  if (!main.querySelector("#q")) main.innerHTML = `<div class="search"><input id="q" type="search" placeholder="Buscar: alvará, IPTU, Caixa, S091…" value="${esc(buscaQ)}"></div><div id="res"></div>`;
+  const words = norm(buscaQ).split(/\s+/).filter(Boolean), res = document.getElementById("res");
+  const { lista } = buscaRapida(buscaQ);
+  const l = lista.filter(visible).slice(0, 80);
+  const hl = txt => marcar(txt, words);
+  res.innerHTML = `<div class="sum"><span>${words.length ? `${l.length} resultado(s)` : "Concluídas mais recentemente"}</span>${words.length ? "" : "<span>digite para buscar</span>"}</div>` + l.map(a => {
+    const s = statusBusca(a);
+    const h = historico(a).filter(e => /^(Pedido|Resposta recebida$|⏰)/.test(e.txt)).map(e => `${e.txt.replace(/^[⏰] /, "")} ${quandoTxt(e.v, false).replace(/^\S+ /, "")}`).join(" · ");
+    return rowHtml(a, { hl, extra: `<div style="margin-top:5px"><span class="st ${s.cls}">${esc(s.txt)}</span></div>${h ? `<div class="bs-h">${esc(h)}</div>` : ""}
+      <div class="bs-acts"><button data-frase="copy">📋 Copiar frase</button>${navigator.share ? `<button data-frase="share">↗ Enviar</button>` : ""}</div>` });
+  }).join("") + (words.length && !l.length ? `<div class="empty">Nada encontrado. Tente outra palavra.</div>` : "");
+}
+
+/* ------------------------------ Folhas (janelas) ------------------------------ */
+const sheet = document.getElementById("sheet"), sh = document.getElementById("sh");
+function abrirFolha(html) { document.getElementById("snack").classList.remove("on"); sh.onclick = null; sh.oninput = null; sh.innerHTML = html; const jaAberta = !sheet.hidden; sheet.hidden = false; document.documentElement.classList.add("folha-aberta"); sh.scrollTop = 0; if (!jaAberta) history.pushState({ folha: 1 }, ""); }
+function fecharFolha(semHistorico) { if (sheet.hidden) return; sheet.hidden = true; document.documentElement.classList.remove("folha-aberta"); if (!semHistorico && history.state && history.state.folha) history.back(); }
+sheet.querySelector(".sh-bg").onclick = () => fecharFolha();
+window.addEventListener("popstate", () => fecharFolha(true));   // botão "voltar" do Android fecha a janela
+
+function projOptions(sel) {
+  return `<option value="">— sem empreendimento —</option>` + allProjects().map(p => `<option value="${esc(p)}" ${p === sel ? "selected" : ""}>${esc(p)}</option>`).join("") + `<option value="__novo">+ Novo empreendimento…</option>`;
+}
+function lerProj(selId, novoId) {
+  let p = document.getElementById(selId).value;
+  if (p === "__novo") { const n = document.getElementById(novoId).value.trim(); p = n ? (allProjects().find(x => norm(x) === norm(n)) || n) : ""; }
+  return p;
+}
+function ligarNovoProj(selId, wrapId) {
+  document.getElementById(selId).onchange = e => { document.getElementById(wrapId).hidden = e.target.value !== "__novo"; };
+}
+
+function abrirAtividade(id) {
+  let a = findTask(id); if (!a) return;
+  const ref = () => { a = findTask(id) || a; };   // pega a versão atual (pode ter sido juntada com o computador)
+  const t = iso(today0()), w = a.aguardando, marco = a.tipo === "marco";
+  const filho = !w ? db.atividades.find(x => x.origem === a.id && x.aguardando && !x.feita) : null;
+  let ck = (a.check || []).map(c => ({ ...c }));
+  const r = (db.recorrencias || []).find(x => x.id === a.recorrencia);
+  abrirFolha(`
+    <h2>${marco ? "⚑ Marco" : w ? "⏳ Aguardando resposta" : a.feita ? "✓ Atividade concluída" : "Atividade"}</h2>
+    <div class="f">Atividade<textarea id="eTit" rows="2">${esc(a.titulo)}</textarea></div>
+    <div class="f">Empreendimento<select id="eProj">${projOptions(a.projeto)}</select></div>
+    <div class="f" id="eNovoW" hidden>Nome do novo empreendimento<input id="eNovo"></div>
+    <div class="two">
+      <div class="f">${marco ? "Data" : "Agendada para"}<input id="eData" type="date" value="${a.data || t}"></div>
+      ${marco ? `<div class="f">Avisar (dias antes)<input id="eAviso" type="number" min="0" max="365" inputmode="numeric" value="${marcoAviso(a)}"></div>` : `<div class="f">⏰ Prazo final<input id="ePrazo" type="date" value="${a.prazo || ""}"></div>`}
+    </div>
+    ${marco ? `<label class="tog"><input type="checkbox" id="eAnual" ${a.anual ? "checked" : ""}> 🔁 Repete todo ano</label>` : ""}
+    ${marco || a.feita ? "" : `<label class="tog"><input type="checkbox" id="eFoco" ${a.foco ? "checked" : ""}> ⭐ No foco do dia</label>`}
+    ${w ? `<div class="box"><h3>⏳ Aguardando resposta</h3>
+        <div class="f">Quem responde<input id="wQuem" value="${esc(w.quem || "")}"></div>
+        <div class="f" style="margin-bottom:4px">Resposta até<input id="wAte" type="date" value="${w.ate || ""}"></div>
+        <div id="wQuick">${prazoRapidoHtml("qb")}</div>
+        <div class="note">Pedido em ${fmtFull(w.desde)}. Quando a resposta chegar, conclua esta atividade.</div>
+        <button class="btn sm" id="wSair">Não está mais aguardando</button></div>` : ""}
+    ${filho ? `<div class="box"><h3>📨 Pedido feito</h3><div class="note">Aguardando <b>${esc(filho.aguardando.quem || "resposta")}</b> até ${fmtFull(filho.aguardando.ate)}.</div><button class="btn sm" id="verFilho">Abrir a espera ⏳</button></div>` : ""}
+    <div class="box"><h3>☑ Checklist <span id="ckN"></span></h3><ul class="ckl" id="ckL"></ul>
+      <div class="f" style="margin:8px 0 0"><textarea id="ckAdd" rows="1" placeholder="Adicionar itens (um por linha, pode colar uma lista)"></textarea></div></div>
+    ${a.anexos && a.anexos.length ? `<div class="box"><h3>📎 Anexos (${a.anexos.length})</h3>${a.anexos.map(x => `<div class="note" style="margin:2px 0">• ${esc(x.nome)}</div>`).join("")}
+      <div class="note">Por enquanto, os anexos abrem no computador.</div></div>` : ""}
+    <div class="f">📝 Observações<textarea id="eObs" rows="3">${esc(a.obs || "")}</textarea></div>
+    <div class="box"><h3>🕓 Histórico</h3><div class="note" style="margin:0">${historicoHtml(a)}</div>
+      ${a.tipo !== "marco" ? `<div class="bs-acts"><button id="hCopy">📋 Copiar frase</button>${navigator.share ? `<button id="hShare">↗ Enviar</button>` : ""}</div>` : ""}</div>
+    ${r ? `<p class="note">🔁 Esta atividade se repete: ${esc(ruleText(r.regra))}. A repetição é alterada no computador.</p>` : ""}
+    ${!marco && !a.feita && !w ? `<div class="btns"><button class="btn wt" id="pedir">⏳ Fiz o pedido — aguardar resposta</button></div>
+      <div class="box" id="pedirBox" hidden><div class="f">Quem precisa responder<input id="pQuem" list="pessoas" placeholder="Ex.: Caixa"></div>
+        <div class="f" style="margin-bottom:4px">Resposta até<input id="pAte" type="date" value="${addBusinessDays(t, 3)}"></div>
+        <div id="pQuick">${prazoRapidoHtml("qb")}</div>
+        ${a.brVinc && (vincDef(a.brVinc.v) || {}).tipo === "doc" ? `<div class="f" style="margin-top:8px">📒 Nº do protocolo (opcional)<input id="pProt"></div>` : ""}
+        <datalist id="pessoas">${[...new Set(db.atividades.map(x => x.aguardando && x.aguardando.quem).filter(Boolean))].map(p => `<option value="${esc(p)}">`).join("")}</datalist>
+        <div class="note">Esta atividade fica concluída hoje e uma atividade "⏳ aguardando resposta" aparece já hoje, até você concluí-la (se responderem hoje, conclua hoje mesmo).</div>
+        <button class="btn pri" id="pOk" style="width:100%">Confirmar pedido</button></div>` : ""}
+    <div class="btns"><button class="btn" id="eCancel">Cancelar</button><button class="btn pri" id="eSave">Salvar</button></div>
+    <div class="btns"><button class="btn dang" id="eDel">Excluir</button>${!marco ? `<button class="btn" id="eTgl">${a.feita ? "Desmarcar" : "✓ Concluir"}</button>` : ""}</div>`);
+  ligarNovoProj("eProj", "eNovoW");
+  if (document.getElementById("hCopy")) document.getElementById("hCopy").onclick = () => enviarFrase(statusBusca(a).frase, "copy");
+  if (document.getElementById("hShare")) document.getElementById("hShare").onclick = () => enviarFrase(statusBusca(a).frase, "share");
+  if (document.getElementById("wQuick")) ligarPrazoRapido(document.getElementById("wQuick"), document.getElementById("wAte"), t);
+  if (document.getElementById("pQuick")) ligarPrazoRapido(document.getElementById("pQuick"), document.getElementById("pAte"), t);
+  const drawCk = () => {
+    document.getElementById("ckL").innerHTML = ck.map((c, i) => `<li class="${c.ok ? "ok" : ""}"><input type="checkbox" data-i="${i}" ${c.ok ? "checked" : ""}><span>${esc(c.t)}</span><button data-x="${i}">×</button></li>`).join("");
+    document.getElementById("ckN").textContent = ck.length ? `(${ck.filter(c => c.ok).length}/${ck.length})` : "";
+  };
+  drawCk();
+  document.getElementById("ckL").onchange = e => { const i = e.target.dataset.i; if (i !== undefined) { ck[i].ok = e.target.checked; drawCk(); } };
+  document.getElementById("ckL").onclick = e => { const i = e.target.dataset.x; if (i !== undefined) { ck.splice(+i, 1); drawCk(); } };
+  const ckAdd = document.getElementById("ckAdd");
+  ckAdd.onkeydown = e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); parseChecklist(ckAdd.value).forEach(c => ck.push(c)); ckAdd.value = ""; drawCk(); } };
+  ckAdd.onpaste = e => { const txt = e.clipboardData.getData("text"); if (/\r?\n/.test(txt.trim())) { e.preventDefault(); parseChecklist(txt).forEach(c => ck.push(c)); drawCk(); } };
+
+  const aplicarCampos = () => {
+    ref();
+    const tit = document.getElementById("eTit").value.trim(); if (tit) a.titulo = tit;
+    const p = lerProj("eProj", "eNovo"); if (p) { a.projeto = p; colorOf(p); } else delete a.projeto;
+    const nd = document.getElementById("eData").value;
+    if (nd && nd !== a.data) {          // mesma regra do arrastar no computador
+      if (!a.dataOriginal && a.data && a.data < nd && !marco) a.dataOriginal = a.data;
+      a.data = nd;
+      if (a.dataOriginal && a.dataOriginal >= a.data) delete a.dataOriginal;
+    }
+    const pz = document.getElementById("ePrazo"); if (pz) { if (pz.value) a.prazo = pz.value; else delete a.prazo; }
+    const fo = document.getElementById("eFoco"); if (fo) { if (fo.checked) a.foco = true; else delete a.foco; }
+    const av = document.getElementById("eAviso"); if (av) a.aviso = Math.max(0, Math.min(365, +av.value || 0));
+    const an = document.getElementById("eAnual"); if (an) { if (an.checked) a.anual = true; else delete a.anual; }
+    if (ckAdd.value.trim()) parseChecklist(ckAdd.value).forEach(c => ck.push(c));
+    if (ck.length) a.check = ck; else delete a.check;
+    const ob = document.getElementById("eObs").value.trim(); if (ob) a.obs = ob; else delete a.obs;
+    if (w) {
+      a.aguardando = { ...w, quem: document.getElementById("wQuem").value.trim(), ate: document.getElementById("wAte").value || w.ate };
+      const o = a.origem && findTask(a.origem);
+      if (o && o.pedido) o.pedido = { ...o.pedido, quem: a.aguardando.quem, ate: a.aguardando.ate };
+    }
+  };
+  document.getElementById("eCancel").onclick = () => fecharFolha();
+  document.getElementById("eSave").onclick = () => { act(aplicarCampos, "Salvo."); fecharFolha(); };
+  document.getElementById("eDel").onclick = () => {
+    ref();
+    const kids = db.atividades.filter(x => x.origem === a.id && x.aguardando && !x.feita);
+    if (!confirm(`Excluir "${a.titulo}"?` + (kids.length ? "\n\nA espera ⏳ ligada a este pedido também será excluída." : ""))) return;
+    const pararRep = isRec(a) && confirm("Esta atividade se repete 🔁.\n\nParar também a repetição?");
+    fecharFolha();
+    act(() => {
+      db.atividades = db.atividades.filter(x => x !== a && !kids.includes(x));
+      if (pararRep) db.recorrencias = db.recorrencias.filter(x => x.id !== a.recorrencia);
+    }, "Excluída.");
+  };
+  const tg = document.getElementById("eTgl");
+  if (tg) tg.onclick = () => { act(aplicarCampos); fecharFolha(); ref(); toggleFeita(a); };
+  if (filho) document.getElementById("verFilho").onclick = () => { fecharFolha(); setTimeout(() => abrirAtividade(filho.id), 50); };
+  if (w) document.getElementById("wSair").onclick = () => { act(() => { aplicarCampos(); delete a.aguardando; }, "Não está mais aguardando."); fecharFolha(); };
+  const pedir = document.getElementById("pedir");
+  if (pedir) {
+    pedir.onclick = () => { document.getElementById("pedirBox").hidden = false; pedir.parentElement.hidden = true; document.getElementById("pQuem").focus(); };
+    document.getElementById("pOk").onclick = () => {
+      const q = document.getElementById("pQuem").value.trim(), ate = document.getElementById("pAte").value || addBusinessDays(t, 3);
+      act(() => {
+        aplicarCampos();
+        const n = { id: uid(), titulo: a.titulo, data: t, feita: false, criadaEm: Date.now(),
+                    aguardando: { quem: q, desde: t, ate }, origem: a.id };
+        if (a.projeto) n.projeto = a.projeto;
+        a.feita = true; delete a.foco; a.concluidaEm = new Date().toISOString();
+        if (a.data !== t) { a.data = t; delete a.dataOriginal; }
+        a.pedido = { quem: q, ate, espera: n.id };
+        if (a.brVinc) { n.brVinc = { ...a.brVinc }; const pr = document.getElementById("pProt"); vincPedido(a.brVinc.k, vincDef(a.brVinc.v), pr ? pr.value.trim() : "", q); }
+        db.atividades.push(n);
+      }, "Pedido registrado. Aguardando resposta já a partir de hoje.");
+      fecharFolha();
+    };
+  }
+}
+
+function abrirNova() {
+  const t = iso(today0());
+  const dia = view.dia && view.dia > t ? view.dia : t;
+  abrirFolha(`<h2>+ Nova atividade</h2>
+    <div class="f">Atividade<textarea id="nTit" rows="2" placeholder="Ex.: Protocolar pedido de habite-se"></textarea></div>
+    <div class="f">Empreendimento<select id="nProj">${projOptions(view.filtro)}</select></div>
+    <div class="f" id="nNovoW" hidden>Nome do novo empreendimento<input id="nNovo"></div>
+    <div class="two"><div class="f">Agendar a partir de<input id="nData" type="date" value="${dia}"></div>
+      <div class="f">⏰ Prazo final<input id="nPrazo" type="date"></div></div>
+    <div class="f">📝 Observações<textarea id="nObs" rows="2"></textarea></div>
+    <label class="tog"><input type="checkbox" id="nFoco"> ⭐ Colocar no foco do dia</label>
+    <label class="tog"><input type="checkbox" id="nMarco"> ⚑ É um marco (evento, sem checkbox)</label>
+    <div id="nMarcoOpc" hidden><div class="f">Avisar quantos dias antes<input id="nAviso" type="number" min="0" max="365" inputmode="numeric" value="${cfg().avisoMarco}"></div>
+      <label class="tog"><input type="checkbox" id="nAnual"> 🔁 Repete todo ano</label></div>
+    <div class="note" id="nErr" style="color:var(--late)"></div>
+    <div class="btns"><button class="btn" id="nCancel">Cancelar</button><button class="btn pri" id="nOk">Adicionar</button></div>`);
+  ligarNovoProj("nProj", "nNovoW");
+  document.getElementById("nMarco").onchange = e => { document.getElementById("nMarcoOpc").hidden = !e.target.checked; };
+  setTimeout(() => { const x = document.getElementById("nTit"); if (x && !sheet.hidden) x.focus(); }, 120);
+  document.getElementById("nCancel").onclick = () => fecharFolha();
+  document.getElementById("nOk").onclick = () => {
+    const tit = document.getElementById("nTit").value.trim(), data = document.getElementById("nData").value;
+    if (!tit) { document.getElementById("nErr").textContent = "Escreva o nome da atividade."; return; }
+    const p = lerProj("nProj", "nNovo"), marco = document.getElementById("nMarco").checked;
+    const a = { id: uid(), titulo: tit, data: data || t, feita: false, criadaEm: Date.now() };
+    if (p) a.projeto = p;
+    if (marco) {
+      a.tipo = "marco";
+      a.aviso = Math.max(0, Math.min(365, +document.getElementById("nAviso").value || 0));
+      if (document.getElementById("nAnual").checked) a.anual = true;
+    }
+    else {
+      const pz = document.getElementById("nPrazo").value; if (pz) a.prazo = pz;
+      if (document.getElementById("nFoco").checked) a.foco = true;
+    }
+    const ob = document.getElementById("nObs").value.trim(); if (ob) a.obs = ob;
+    fecharFolha();
+    act(() => { db.atividades.push(a); if (p) colorOf(p); }, a.data === t ? "Atividade adicionada a hoje." : `Agendada para ${fmtFull(a.data)}.`);
+    const sv = sugerirVinculo(a);
+    if (sv) snack(`📒 Vincular ao ${sv.nome} do briefing de ${a.projeto}?`, "Vincular", () => { const x = findTask(a.id); if (x) act(() => { x.brVinc = { k: a.projeto, v: sv.v }; }, "📒 Vinculada: ao concluir, o app pergunta os dados para o briefing."); });
+  };
+}
+
+function abrirMarcos() {
+  const l = marcosFuturos();
+  abrirFolha(`<h2>⚑ Próximos marcos</h2><p class="note">Cada marco aparece no topo de hoje e no 🔔 a partir do aviso escolhido. Toque para editar.</p>` +
+    (l.length ? l.map(({ a, d, n }) => `<div class="row marco" data-mk="${a.id}"><span class="flag">⚑</span><div class="ct"><div class="l1">${tagHtml(a.projeto)}${esc(a.titulo)}${a.anual ? " 🔁" : ""}</div>
+      <div class="l2"><span class="pill" ${n <= marcoAviso(a) ? 'style="background:var(--marco);color:#1b1206;font-weight:700"' : ""}>${fmtFull(d)} · ${faltamTxt(n)}</span><span class="pill">aviso ${marcoAviso(a)} dia(s) antes</span></div></div></div>`).join("")
+      : `<p class="note">Nenhum marco futuro. Toque em <b>+</b> e marque "⚑ É um marco".</p>`) +
+    `<div class="btns"><button class="btn" id="fechar">Fechar</button></div>`);
+  document.getElementById("fechar").onclick = () => fecharFolha();
+  sh.querySelectorAll("[data-mk]").forEach(r => r.onclick = () => { fecharFolha(); setTimeout(() => abrirAtividade(r.dataset.mk), 50); });
+}
+function enviarFrase(f, modo) {
+  if (modo === "share" && navigator.share) { navigator.share({ text: f }).catch(() => {}); return; }
+  copiar(f);
+}
+function copiar(v) {
+  const ok = () => snack(`Copiado: ${v.length > 60 ? v.slice(0, 60) + "…" : v}`);
+  if (navigator.clipboard) navigator.clipboard.writeText(v).then(ok, () => snack("Não consegui copiar."));
+  else snack("Não consegui copiar.");
+}
+/* ---- 📒 Briefing (só leitura no celular; editar no computador) ---- */
+function abrirBriefings() {
+  const bs = db.briefings || {}, ks = Object.keys(bs).sort((x, y) => norm(x).localeCompare(norm(y)));
+  abrirFolha(`<h2>📒 Briefing dos empreendimentos</h2>
+    ${ks.length ? `<div class="brl">${ks.map(k => `<button data-k="${esc(k)}"><span class="dot" style="background:${colorOf(k)}"></span><span class="nm">${esc(brCampo(bs[k], "Nome comercial") || k)}<br><small>${esc(k)}</small></span><small>${brProgresso(bs[k]).pct}%</small></button>`).join("")}</div>`
+      : `<p class="note">Nenhum briefing ainda. Eles são criados e editados no computador (botão 📒 Briefing).</p>`}
+    <div class="btns"><button class="btn" id="fechar">Fechar</button></div>`);
+  document.getElementById("fechar").onclick = () => fecharFolha();
+  sh.querySelector(".brl") && (sh.querySelector(".brl").onclick = e => { const b = e.target.closest("[data-k]"); if (b) abrirBriefingCel(b.dataset.k); });
+}
+function abrirBriefingCel(k) {
+  const b = (db.briefings || {})[k]; if (!b) return;
+  const val = v => String(v || "").trim() ? esc(v).replace(/\n/g, "<br>") : `<span class="falta">a preencher</span>`;
+  const cp = v => String(v || "").trim() ? ` cp" data-copy="${esc(v)}` : "";
+  const sec = s => {
+    if (s.tipo === "campos") return s.campos.map(c => `<div class="brc"><div class="r">${esc(c.r)}</div><div class="v${cp(c.v)}">${val(c.v)}</div></div>`).join("");
+    if (s.tipo === "tabela" && s.id === "socios") {
+      const ls = s.linhas.filter(l => l.some(x => String(x).trim()));
+      return ls.length ? ls.map(l => { const q = qualificacao(s, l);
+        return `<div class="brrow">${q ? `<div class="brc"><div class="r">Qualificação — toque para copiar</div><div class="v${cp(q)}">📋 ${esc(q)}</div></div>` : ""}${s.colunas.map((c, j) => String(l[j] || "").trim() ? `<div class="brc"><div class="r">${esc(c)}</div><div class="v${cp(l[j])}">${val(l[j])}</div></div>` : "").join("")}</div>`; }).join("") : `<span class="falta">a preencher</span>`;
+    }
+    if (s.tipo === "tabela") {
+      const ls = s.linhas.filter(l => l.some(x => String(x).trim()));
+      return ls.length ? ls.map(l => `<div class="brrow">${s.colunas.map((c, j) => String(l[j] || "").trim() ? `<div class="brc"><div class="r">${esc(c)}</div><div class="v${cp(l[j])}">${val(l[j])}</div></div>` : "").join("")}</div>`).join("") : `<span class="falta">a preencher</span>`;
+    }
+    return `<div class="brx${cp(s.texto)}">${val(s.texto)}</div>`;
+  };
+  const pr = brProgresso(b);
+  abrirFolha(`${b.logo ? `<img src="${b.logo}" alt="" style="max-height:44px;max-width:180px;background:#fff;border-radius:8px;padding:4px 8px;margin-bottom:6px">` : ""}<h2>📒 ${esc(brCampo(b, "Nome comercial") || k)}</h2>
+    <p class="note" style="color:${b.rev == null ? "#e5c07b" : "#9cc3ff"};font-weight:600">${esc(revTitulo(b))}</p>
+    <p class="note">${tagHtml(k)} ${pr.ok} de ${pr.tot} itens preenchidos · <b>toque numa informação para copiar</b>.</p>
+    ${b.secoes.map((s, i) => `<div class="brs"><h3>${i + 1}. ${esc(s.titulo)}</h3>${sec(s)}</div>`).join("")}
+    <div class="btns"><button class="btn" id="voltar">‹ Lista</button><button class="btn" id="brEd">✏️ Editar</button><button class="btn" id="fechar">Fechar</button></div>`);
+  document.getElementById("fechar").onclick = () => fecharFolha();
+  document.getElementById("voltar").onclick = () => abrirBriefings();
+  document.getElementById("brEd").onclick = () => editarBriefingCel(k);
+  sh.onclick = e => { const c = e.target.closest(".cp[data-copy]"); if (c) copiar(c.dataset.copy); };
+}
+function editarBriefingCel(k) {
+  const d = JSON.parse(JSON.stringify(db.briefings[k]));
+  const ta = (attrs, v) => `<textarea ${attrs} rows="1" style="min-height:44px">${esc(v || "")}</textarea>`;
+  const desenhar = () => {
+    abrirFolha(`<h2>✏️ ${esc(brCampo(d, "Nome comercial") || k)}</h2>
+      <p class="note">Edite os valores e toque em <b>Salvar</b>. Campos, colunas e seções novas continuam sendo criados no computador. Revisões também são emitidas no computador — o que mudar aqui aparece lá como "alteração ainda fora de revisão".</p>
+      ${d.secoes.map((s, i) => `<div class="brs"><h3>${i + 1}. ${esc(s.titulo)}</h3>${
+        s.tipo === "campos" ? s.campos.map((c, j) => `<div class="f">${esc(c.r)}${ta(`data-s="${i}" data-c="${j}"`, c.v)}</div>`).join("")
+        : s.tipo === "tabela" ? s.linhas.map((l, li) => `<div class="brrow">${s.colunas.map((c, j) => `<div class="f">${esc(c)}${ta(`data-s="${i}" data-l="${li}" data-j="${j}"`, l[j])}</div>`).join("")}<button class="btn sm" data-del="${i}:${li}">× apagar esta linha</button></div>`).join("") + `<button class="btn sm" data-add="${i}">＋ linha</button>`
+        : `<div class="f">${ta(`data-s="${i}" data-t="1" style="min-height:110px"`, s.texto)}</div>`}</div>`).join("")}
+      <div class="btns"><button class="btn" id="edCancel">Cancelar</button><button class="btn pri" id="edOk">Salvar</button></div>`);
+    sh.onclick = null;
+    sh.oninput = e => {
+      const el = e.target; if (el.dataset.s == null) return;
+      const s = d.secoes[+el.dataset.s];
+      if (el.dataset.c != null) s.campos[+el.dataset.c].v = el.value;
+      else if (el.dataset.l != null) s.linhas[+el.dataset.l][+el.dataset.j] = el.value;
+      else if (el.dataset.t) s.texto = el.value;
+    };
+    sh.querySelectorAll("[data-add]").forEach(b => b.onclick = () => { const s = d.secoes[+b.dataset.add]; s.linhas.push(s.colunas.map(() => "")); const y = sh.scrollTop; desenhar(); sh.scrollTop = y; });
+    sh.querySelectorAll("[data-del]").forEach(b => b.onclick = () => { const [i, li] = b.dataset.del.split(":").map(Number); if (!confirm("Apagar esta linha?")) return; d.secoes[i].linhas.splice(li, 1); const y = sh.scrollTop; desenhar(); sh.scrollTop = y; });
+    document.getElementById("edCancel").onclick = () => abrirBriefingCel(k);
+    document.getElementById("edOk").onclick = () => {
+      if (JSON.stringify(d.secoes) === JSON.stringify(db.briefings[k].secoes)) { abrirBriefingCel(k); return; }
+      act(() => { d.upd = new Date().toISOString(); db.briefings[k] = d; brSincronizarMarcos(k, d); }, "Briefing salvo.");
+      abrirBriefingCel(k);
+    };
+  };
+  desenhar();
+}
+function abrirNotas() {
+  const l = blocosLista();
+  abrirFolha(`<h2>📝 Blocos de notas</h2>
+    <div class="brl">${l.map(n => `<button data-n="${esc(n.id)}"><span class="nm">${esc(n.titulo || "Sem título")}<br><small>${esc(String(n.texto || "").split("\n")[0].slice(0, 60))}</small></span></button>`).join("")}
+      <button data-n="__novo"><span class="nm" style="color:var(--muted)">＋ Novo bloco de notas</span></button></div>
+    <div class="btns"><button class="btn" id="fechar">Fechar</button></div>`);
+  document.getElementById("fechar").onclick = () => fecharFolha();
+  sh.querySelector(".brl").onclick = e => { const b = e.target.closest("[data-n]"); if (b) abrirNota(b.dataset.n); };
+}
+function abrirNota(id) {
+  const novo = id === "__novo", n = novo ? { titulo: "", texto: "" } : (db.blocos || {})[id]; if (!n) return;
+  abrirFolha(`<h2>📝 ${novo ? "Novo bloco" : esc(n.titulo || "Sem título")}</h2>
+    <div class="f">Título<input id="nTitulo" value="${esc(n.titulo || "")}" placeholder="Ex.: CNPJs, Senhas de portais…"></div>
+    <div class="f"><textarea id="nTxt" placeholder="Anotações…">${esc(n.texto || "")}</textarea></div>
+    <p class="note">${n.upd ? `Última alteração: ${quandoTxt(n.upd)}. ` : ""}Os mesmos blocos do computador.</p>
+    <div class="btns">${novo ? "" : `<button class="btn" id="nDel">🗑</button>`}<button class="btn" id="nCancel">‹ Voltar</button><button class="btn pri" id="nOk">Salvar</button></div>`);
+  document.getElementById("nCancel").onclick = () => abrirNotas();
+  if (!novo) document.getElementById("nDel").onclick = () => {
+    if (!confirm(`Apagar o bloco "${n.titulo || "Sem título"}"?`)) return;
+    act(() => { delete db.blocos[id]; }, "Bloco de notas apagado."); abrirNotas();
+  };
+  document.getElementById("nOk").onclick = () => {
+    const tit = document.getElementById("nTitulo").value.trim() || "Sem título", txt = document.getElementById("nTxt").value;
+    if (novo || txt !== (n.texto || "") || tit !== n.titulo) act(() => {
+      db.blocos = db.blocos || {};
+      const nid = novo ? "n" + uid() : id;
+      db.blocos[nid] = { ...(novo ? { ordem: Math.max(0, ...blocosLista().map(x => x.ordem || 0)) + 1 } : n), titulo: tit, texto: txt, upd: new Date().toISOString() };
+    }, "Bloco de notas salvo.");
+    abrirNotas();
+  };
+}
+function abrirAvisos() {
+  const l = alertsList();
+  abrirFolha(`<h2>🔔 Avisos</h2>${l.length ? `<ul class="alist">${l.map(x => `<li>${x.txt}</li>`).join("")}</ul>` :
+    `<p class="note">Nada vencendo. Aqui aparecem prazos finais próximos ou vencidos e respostas "aguardando" atrasadas.</p>`}
+    <div class="btns"><button class="btn" id="fechar">Fechar</button></div>`);
+  document.getElementById("fechar").onclick = () => fecharFolha();
+}
+function abrirMenu() {
+  abrirFolha(`<h2>⋮ Menu</h2><div class="menu">
+    <button id="mBr">📒 Briefing dos empreendimentos</button>
+    <button id="mNotas">📝 Blocos de notas</button>
+    <button id="mSync">↻ Atualizar agora</button>
+    <button id="mArq">📂 Escolher outro arquivo do Drive</button>
+    <button id="mSair">🚪 Sair da conta Google neste celular</button>
+    <button id="mSobre">ℹ️ Sobre</button></div>
+    <p class="note">Versão do aplicativo: <b>${APP_VERSAO}</b></p>
+    <p class="note">Arquivo: <b>${esc(fileName)}</b>${ultimaSync ? ` · última sincronização ${hhmm(ultimaSync)}` : ""}</p>
+    <div class="btns"><button class="btn" id="fechar">Fechar</button></div>`);
+  document.getElementById("fechar").onclick = () => fecharFolha();
+  document.getElementById("mBr").onclick = abrirBriefings;
+  document.getElementById("mNotas").onclick = abrirNotas;
+  document.getElementById("mSync").onclick = () => { fecharFolha(); if (!token) login(); else carregar().catch(e => setSync("err", e.message)); };
+  document.getElementById("mArq").onclick = () => { fecharFolha(); if (!token) { login(); return; } telaEscolherArquivo(false); };
+  document.getElementById("mSair").onclick = () => {
+    if (!confirm("Sair da conta Google neste celular? A cópia guardada continua aqui.")) return;
+    if (token && window.google) google.accounts.oauth2.revoke(token, () => {});
+    token = null; sessionStorage.removeItem("agenda-mobile-token"); fecharFolha(); telaEntrar();
+  };
+  document.getElementById("mSobre").onclick = () => {
+    abrirFolha(`<h2>ℹ️ Sobre</h2><p class="note">Versão para celular da sua Agenda de Atividades. Usa o mesmo <b>atividades.json</b> do computador, guardado no seu Google Drive. Se você mexer no celular e no computador quase ao mesmo tempo, as alterações dos dois são juntadas.</p>
+      <p class="note">Alterações de empreendimentos, cores, repetições e ajustes são feitas no computador.</p><p class="note">Versão: <b>${APP_VERSAO}</b></p><div class="btns"><button class="btn" id="fechar">Fechar</button></div>`);
+    document.getElementById("fechar").onclick = () => fecharFolha();
+  };
+}
+
+/* ------------------------------ Eventos ------------------------------ */
+document.getElementById("prev").onclick = () => { view.dia = iso(addDays(new Date(view.dia + "T00:00"), -1)); render(); window.scrollTo(0, 0); };
+document.getElementById("next").onclick = () => { view.dia = iso(addDays(new Date(view.dia + "T00:00"), 1)); render(); window.scrollTo(0, 0); };
+document.getElementById("dayLabel").onclick = () => { view.dia = iso(today0()); render(); };
+document.getElementById("bell").onclick = abrirAvisos;
+document.getElementById("mk").onclick = abrirMarcos;
+document.getElementById("menu").onclick = abrirMenu;
+document.getElementById("fab").onclick = abrirNova;
+document.getElementById("projChips").onclick = e => { const c = e.target.closest(".chip"); if (c) { view.filtro = c.dataset.p; render(); } };
+document.getElementById("tabs").onclick = e => { const b = e.target.closest("button"); if (b) { view.aba = b.dataset.t; render(); window.scrollTo(0, 0); if (view.aba === "busca") setTimeout(() => { const q = document.getElementById("q"); if (q) q.focus(); }, 50); } };
+document.getElementById("main").addEventListener("click", e => {
+  if (e.target.closest("#tgFeitas")) { view.verFeitas = !view.verFeitas; render(); return; }
+  const row = e.target.closest(".row[data-id]"); if (!row) return;
+  const fb = e.target.closest("[data-frase]");
+  if (fb) { const a = findTask(row.dataset.id); if (a) enviarFrase(statusBusca(a).frase, fb.dataset.frase); return; }
+  if (row.dataset.hist) { snack("Este é o histórico do dia. Para mexer, use o dia de hoje."); return; }
+  const a = findTask(row.dataset.id); if (!a) return;
+  if (e.target.closest(".ck")) toggleFeita(a); else abrirAtividade(a.id);
+});
+document.getElementById("main").addEventListener("input", e => { if (e.target.id === "q") { buscaQ = e.target.value; renderBusca(document.getElementById("main")); } });
+// deslizar para o lado troca de dia
+let tx = null, ty = null;
+document.getElementById("main").addEventListener("touchstart", e => { if (view.aba !== "dia") return; tx = e.touches[0].clientX; ty = e.touches[0].clientY; }, { passive: true });
+document.getElementById("main").addEventListener("touchend", e => {
+  if (tx === null || view.aba !== "dia") return;
+  const dx = e.changedTouches[0].clientX - tx, dy = e.changedTouches[0].clientY - ty; tx = null;
+  if (Math.abs(dx) > 80 && Math.abs(dx) > Math.abs(dy) * 1.8) document.getElementById(dx < 0 ? "next" : "prev").click();
+}, { passive: true });
+// virou o dia com o app aberto
+let ultimoDia = iso(today0());
+setInterval(() => { const t = iso(today0()); if (t !== ultimoDia) { if (view.dia === ultimoDia) view.dia = t; ultimoDia = t; if (rollover()) salvar(); render(); } }, 60000);
+
+/* ------------------------------ Início ------------------------------ */
+(async function iniciar() {
+  try {
+    const c = JSON.parse(localStorage.getItem(CACHE));
+    if (c && c.db && (!c.fileId || c.fileId === fileId)) { db = c.db; baseText = c.baseText; version = c.version; pendente = !!c.pendente; pendCount = c.pendCount || (c.pendente ? 1 : 0); }
+  } catch (e) {}
+  view.dia = iso(today0());
+  render();
+  if (!CONF.clientId || !CONF.apiKey || !CONF.projectNumber) { telaConfig(); return; }
+  if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+  if (!navigator.onLine) {
+    setSync("err", `Sem internet — mostrando a última cópia.${pendCount ? " " + aguardando() + "." : ""} O que você fizer vai para o Drive quando a conexão voltar.`);
+    if (!db.atividades.length) { telaEntrar(); }
+    await new Promise(res => window.addEventListener("online", res, { once: true }));
+  }
+  await initAuth();
+  if (token) await depoisDoLogin();
+  else if (db.atividades.length && fileId) { setSync("err", `${aguardando() ? aguardando() + " — " : ""}toque em qualquer lugar ou em Entrar para sincronizar com o Drive.`, "Entrar"); }
+  else telaEntrar();
+})();
+</script>
+</body>
+</html>
