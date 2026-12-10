@@ -204,7 +204,7 @@
    As regras (passar pendentes para o dia seguinte, repetições, espera, etc.)
    são as MESMAS do arquivo do computador: o bloco abaixo é copiado de lá.
    ========================================================================= */
-const APP_VERSAO = "V1.00.14";          // versão do aplicativo do celular (aparece no menu e no rodapé)
+const APP_VERSAO = "V1.00.15";          // versão do aplicativo do celular (aparece no menu e no rodapé)
 let db = { versao: 1, atividades: [] };
 let view = { dia: null, aba: "dia", filtro: "" };
 function visible(a) { return !view.filtro || a.projeto === view.filtro; }
@@ -244,6 +244,7 @@ const BR_VINC = [
   { v: "endosso", nome: "Endosso de seguro", tipo: "endosso", titulo: "Endosso do seguro", kw: ["endosso"] }
 ];
 const brDD = isoD => isoD ? fmtFull(isoD) : "";
+const rev2 = n => String(n).padStart(2, "0");
 function iso(d) { return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; }
 function addDays(d, n) { const x = new Date(d); x.setDate(x.getDate() + n); return x; }
 function today0() { const d = new Date(); d.setHours(0,0,0,0); return d; }
@@ -399,6 +400,8 @@ function mergeDb(base, local, remoto) {
   m.config = J(local.config) !== J(base.config) ? local.config : remoto.config;
   m.briefings = porChave(base.briefings, local.briefings, remoto.briefings);
   m.contratos = porChave(base.contratos, local.contratos, remoto.contratos);
+  m.brNotasPdf = J(local.brNotasPdf) !== J(base.brNotasPdf) ? local.brNotasPdf : remoto.brNotasPdf;
+  if (m.brNotasPdf === undefined) delete m.brNotasPdf;
   if (!Object.keys(m.contratos).length) delete m.contratos;
   if (!Object.keys(m.briefings).length) delete m.briefings;
   if (local.briefingsIniciais || remoto.briefingsIniciais) m.briefingsIniciais = true;
@@ -832,6 +835,11 @@ function qualificacao(s, l) {
   const o = ["o", "a", "(a)"][fem], or = ["", "a", "(a)"][fem];
   return [q.nome.toUpperCase(), q.nac, q.civil, q.prof, q.nasc && `nascid${o} em ${q.nasc}`, q.rg && `portador${or} da cédula de identidade RG nº ${q.rg}`,
     q.doc && `inscrit${o} no CPF sob o nº ${q.doc}`, q.end && `residente e domiciliad${o} em ${q.end}`].filter(Boolean).join(", ");
+}
+function revTitulo(b) {
+  if (b.rev === undefined || b.rev === null) return "MINUTA — DOCUMENTO OFICIAL NÃO EMITIDO";
+  const r = (b.revisoes || []).find(x => x.n === b.rev) || {};
+  return b.rev === 0 ? `Primeira Emissão – Revisão 00${r.data ? " · " + fmtFull(r.data) : ""}` : `Revisão ${rev2(b.rev)}${r.data ? " · " + fmtFull(r.data) : ""}`;
 }
 /* ---- fim das regras compartilhadas ---- */
 
@@ -1486,6 +1494,7 @@ function abrirBriefingCel(k) {
   };
   const pr = brProgresso(b);
   abrirFolha(`${b.logo ? `<img src="${b.logo}" alt="" style="max-height:44px;max-width:180px;background:#fff;border-radius:8px;padding:4px 8px;margin-bottom:6px">` : ""}<h2>📒 ${esc(brCampo(b, "Nome comercial") || k)}</h2>
+    <p class="note" style="color:${b.rev == null ? "#e5c07b" : "#9cc3ff"};font-weight:600">${esc(revTitulo(b))}</p>
     <p class="note">${tagHtml(k)} ${pr.ok} de ${pr.tot} itens preenchidos · <b>toque numa informação para copiar</b>. Para editar, use o computador.</p>
     ${b.secoes.map((s, i) => `<div class="brs"><h3>${i + 1}. ${esc(s.titulo)}</h3>${sec(s)}</div>`).join("")}
     <div class="btns"><button class="btn" id="voltar">‹ Lista</button><button class="btn" id="fechar">Fechar</button></div>`);
