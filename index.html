@@ -60,6 +60,8 @@
   .row .l1 { line-height: 1.35; overflow-wrap: anywhere; }
   .row.done .l1 { color: var(--muted); text-decoration: line-through; }
   .row .l2 { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; }
+  .row .wline { font-size: 12.5px; color: var(--wait); margin-top: 4px; line-height: 1.35; }
+  .row .wline b { color: var(--text); font-weight: 600; } .row .wline.hoje { color: #8fe39b; } .row .wline .over { color: var(--late); font-weight: 600; }
   .row.faded { opacity: .55; }
   .row.hist { opacity: .3; }
   .row.hist .ck { border-width: 1.5px; }
@@ -205,7 +207,7 @@
    As regras (passar pendentes para o dia seguinte, repetições, espera, etc.)
    são as MESMAS do arquivo do computador: o bloco abaixo é copiado de lá.
    ========================================================================= */
-const APP_VERSAO = "V1.00.18";          // versão do aplicativo do celular (aparece no menu e no rodapé)
+const APP_VERSAO = "V1.00.19";          // versão do aplicativo do celular (aparece no menu e no rodapé)
 let db = { versao: 1, atividades: [] };
 let view = { dia: null, aba: "dia", filtro: "" };
 function visible(a) { return !view.filtro || a.projeto === view.filtro; }
@@ -1214,14 +1216,23 @@ function pills(a, dayKey) {
   if (a.brVinc && !a.feita) out.push(`<span class="pill" title="Vinculada ao briefing">📒</span>`);
   if (a.prazo && !a.feita) { const p = prazoInfo(a); out.push(`<span class="pill ${p.lvl}">⏰ ${br(a.prazo)} · ${p.txt}</span>`); }
   if (a.check && a.check.length) { const ok = a.check.filter(x => x.ok).length; out.push(`<span class="pill ${ok === a.check.length ? "ok" : ""}">☑ ${ok}/${a.check.length}</span>`); }
-  if (a.aguardando && !a.feita) {
-    const w = a.aguardando, dia = dayKey || t, late = w.ate && dia > w.ate, hoje = w.ate && dia === w.ate;
-    out.push(`<span class="pill ${late ? "wl" : hoje ? "wh" : "w"}">⏳ ${esc(w.quem || "resposta")}${w.ate ? (late ? ` · era p/ ${br(w.ate)}` : hoje ? " · resposta prevista para hoje" : ` · até ${br(w.ate)}`) : ""}</span>`);
+  let espera = "";
+  if (a.aguardando && !a.feita) {           // mesma frase do computador: aguardando X · pedido há N dias · resposta até dd/mm
+    const w = a.aguardando, dia = dayKey || t, dias = Math.max(0, daysBetween(w.desde, t));
+    const ha = dias === 0 ? "hoje" : dias === 1 ? "há 1 dia" : `há ${dias} dias`;
+    let cobrar = "", cls = "";
+    if (w.ate) {
+      const n = daysBetween(dia, w.ate);
+      if (n < 0) { cobrar = ` · <span class="over">⚠ era para ter vindo em ${br(w.ate)}</span>`; cls = " late"; }
+      else if (n === 0) { cobrar = " · resposta prevista para hoje"; cls = " hoje"; }
+      else cobrar = ` · resposta até ${n === 1 && dia === t ? "amanhã" : br(w.ate)}`;
+    }
+    espera = `<div class="wline${cls}">aguardando <b>${esc(w.quem || "resposta")}</b> · pedido ${ha}${cobrar}</div>`;
   }
   if (a.pedido && a.feita) out.push(`<span class="pill">pedido a ${esc(a.pedido.quem || "—")} · até ${br(a.pedido.ate)}</span>`);
   if (a.anexos && a.anexos.length) out.push(`<span class="pill" style="color:#7fdbff">📎 ${a.anexos.length}</span>`);
   if (a.obs) out.push(`<span class="pill obs">📝</span>`);
-  return out.length ? `<div class="l2">${out.join("")}</div>` : "";
+  return (out.length ? `<div class="l2">${out.join("")}</div>` : "") + espera;
 }
 function rowHtml(a, opts = {}) {
   if (a.tipo === "marco") return `<div class="row marco" data-id="${a.id}"><span class="flag">⚑</span><div class="ct"><div class="l1">${tagHtml(a.projeto)}${esc(a.titulo)}</div>` +
@@ -1303,7 +1314,7 @@ function renderWait() {
   const l = db.atividades.filter(a => a.aguardando && !a.feita && visible(a))
     .sort((a, b) => (a.aguardando.ate || "").localeCompare(b.aguardando.ate || ""));
   return `<div class="sec"><span>⏳ Aguardando resposta (${l.length})</span></div>` +
-    (l.map(a => rowHtml(a, { extra: `<div class="note" style="margin:4px 0 0">pedido em ${br(a.aguardando.desde)} · há ${Math.max(0, daysBetween(a.aguardando.desde, t))} dia(s)</div>` })).join("") ||
+    (l.map(a => rowHtml(a)).join("") ||
      `<div class="empty">Nenhum pedido aguardando resposta.<br>Abra uma atividade e toque em <b>⏳ Fiz o pedido</b>.</div>`);
 }
 let buscaQ = "";
