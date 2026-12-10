@@ -205,7 +205,7 @@
    As regras (passar pendentes para o dia seguinte, repetições, espera, etc.)
    são as MESMAS do arquivo do computador: o bloco abaixo é copiado de lá.
    ========================================================================= */
-const APP_VERSAO = "V1.00.16";          // versão do aplicativo do celular (aparece no menu e no rodapé)
+const APP_VERSAO = "V1.00.17";          // versão do aplicativo do celular (aparece no menu e no rodapé)
 let db = { versao: 1, atividades: [] };
 let view = { dia: null, aba: "dia", filtro: "" };
 function visible(a) { return !view.filtro || a.projeto === view.filtro; }
@@ -399,7 +399,16 @@ function mergeDb(base, local, remoto) {
   m.recorrencias = porId("recorrencias", base.recorrencias, local.recorrencias, remoto.recorrencias);
   m.cores = porChave(base.cores, local.cores, remoto.cores);
   m.config = J(local.config) !== J(base.config) ? local.config : remoto.config;
-  m.briefings = porChave(base.briefings, local.briefings, remoto.briefings);
+  { const b0 = base.briefings || {}, l0 = local.briefings || {}, r0 = remoto.briefings || {}, out = {};
+    new Set([...Object.keys(r0), ...Object.keys(l0)]).forEach(k => {
+      const vb = J(b0[k]), vl = J(l0[k]), vr = J(r0[k]); let v;
+      if (vl === vb) v = r0[k];
+      else if (vr === vb || vr === vl) v = l0[k];
+      else if (!l0[k] || !r0[k]) v = l0[k] || r0[k];
+      else v = mergeBriefing(b0[k] || {}, l0[k], r0[k]);       // os dois aparelhos mexeram: junta campo a campo
+      if (v) out[k] = v;
+    });
+    m.briefings = out; }
   m.contratos = porChave(base.contratos, local.contratos, remoto.contratos);
   m.brNotasPdf = J(local.brNotasPdf) !== J(base.brNotasPdf) ? local.brNotasPdf : remoto.brNotasPdf;
   if (m.brNotasPdf === undefined) delete m.brNotasPdf;
@@ -704,21 +713,41 @@ function brData(v) {
   return m ? `${m[1]}-${m[2]}-${m[3]}` : "";
 }
 function brSincronizarMarcos(k, b) {
-  const sec = (b.secoes || []).find(s => s.id === "prazos" && s.tipo === "campos"); if (!sec) return 0;
-  const t = iso(today0()); let n = 0;
-  const contr = sec.campos.find(c => c.id === "f-entrega-contratual"), tol = sec.campos.find(c => c.id === "f-entrega-com-tolerancia-180-dias");
-  const mais180 = d => fmtFull(iso(addDays(new Date(d + "T00:00"), 180)));
-  if (contr && tol && brData(contr.v)) {
-    const antiga = db.atividades.find(a => a.brMarco === k + "|" + contr.id);       // a tolerância calculada antes acompanha a nova data
-    if (!String(tol.v).trim() || (antiga && String(tol.v).trim() === mais180(antiga.data))) tol.v = mais180(brData(contr.v));
+  const t = iso(today0()), fontes = [];
+  const sec = (b.secoes || []).find(s => s.id === "prazos" && s.tipo === "campos");
+  if (sec) {
+    const contr = sec.campos.find(c => c.id === "f-entrega-contratual"), tol = sec.campos.find(c => c.id === "f-entrega-com-tolerancia-180-dias");
+    const mais180 = d => fmtFull(iso(addDays(new Date(d + "T00:00"), 180)));
+    if (contr && tol && brData(contr.v)) {
+      const antiga = db.atividades.find(a => a.brMarco === k + "|" + contr.id), base = antiga && (antiga.brValor || antiga.data);
+      if (!String(tol.v).trim() || (base && String(tol.v).trim() === mais180(base))) tol.v = mais180(brData(contr.v));
+    }
+    sec.campos.forEach(c => fontes.push({ chave: k + "|" + c.id, titulo: c.r, data: brData(c.v), aviso: cfg().avisoMarco }));
   }
-  sec.campos.forEach(c => {
-    const chave = k + "|" + c.id, d = brData(c.v);
-    const m = db.atividades.find(a => a.brMarco === chave);
-    if (d && m) { if (m.data !== d || m.titulo !== c.r) { m.data = d; m.titulo = c.r; n++; } }
-    else if (d && d >= t) { db.atividades.push({ id: uid(), titulo: c.r, tipo: "marco", projeto: k, data: d, feita: false, aviso: cfg().avisoMarco, brMarco: chave, criadaEm: Date.now() }); n++; }
-    else if (!d && m) { db.atividades = db.atividades.filter(a => a !== m); n++; }
+  const ap = (b.secoes || []).find(s => s.id === "aprovacoes" && s.tipo === "tabela");
+  if (ap) { const jV = brCol(ap, "Validade");
+    if (jV >= 0) ap.linhas.forEach(l => { const doc = String(l[0] || "").trim(), d = brDatas(l[jV]).pop() || "";
+      if (doc) fontes.push({ chave: `${k}|venc|${brSlug(doc)}`, titulo: `Vencimento: ${doc}`, data: d, aviso: 60 }); }); }
+  const sg = (b.secoes || []).find(s => s.id === "seguros" && s.tipo === "tabela");
+  if (sg) { const jA = brCol(sg, "Nº da apólice"), jV = brCol(sg, "Vigência"), grupos = new Map();
+    if (jV >= 0) sg.linhas.forEach(l => { const tipo = String(l[0] || "").trim(), apol = jA >= 0 ? String(l[jA] || "").trim() : "", d = brDatas(l[jV]).pop() || "";
+      if (!tipo && !apol) return; const id = brSlug(apol || tipo), g = grupos.get(id);
+      if (!g || d > g.data) grupos.set(id, { chave: `${k}|vig|${id}`, titulo: `Fim da vigência do seguro: ${tipo}${apol ? ` (apólice ${apol})` : ""}`, data: d, aviso: 60 }); });
+    grupos.forEach(g => fontes.push(g)); }
+  let n = 0;
+  const vistas = new Set();
+  fontes.forEach(f => {
+    vistas.add(f.chave);
+    const m = db.atividades.find(a => a.brMarco === f.chave);
+    if (f.data && m) {
+      // só mexe no marco se a data do BRIEFING mudou — se você ajustou o marco à mão, fica como você deixou
+      if ((m.brValor || m.data) !== f.data || m.titulo !== f.titulo) { if ((m.brValor || m.data) !== f.data) m.data = f.data; m.titulo = f.titulo; m.brValor = f.data; n++; }
+      else if (!m.brValor) m.brValor = f.data;
+    } else if (f.data && f.data >= t) { db.atividades.push({ id: uid(), titulo: f.titulo, tipo: "marco", projeto: k, data: f.data, feita: false, aviso: f.aviso, brMarco: f.chave, brValor: f.data, criadaEm: Date.now() }); n++; }
+    else if (!f.data && m) { db.atividades = db.atividades.filter(a => a !== m); n++; }
   });
+  // linha apagada no briefing: o marco dela sai da agenda
+  db.atividades = db.atividades.filter(a => { const apagar = a.brMarco && a.brMarco.startsWith(k + "|") && /\|(venc|vig)\|/.test(a.brMarco) && !vistas.has(a.brMarco); if (apagar) n++; return !apagar; });
   return n;
 }
 function vincDef(v) { return BR_VINC.find(d => d.v === v) || null; }
@@ -842,6 +871,31 @@ function revTitulo(b) {
   const r = (b.revisoes || []).find(x => x.n === b.rev) || {};
   return b.rev === 0 ? `Primeira Emissão – Revisão 00${r.data ? " · " + fmtFull(r.data) : ""}` : `Revisão ${rev2(b.rev)}${r.data ? " · " + fmtFull(r.data) : ""}`;
 }
+function mergeBriefing(b, l, r) {
+  const J = x => JSON.stringify(x === undefined ? null : x), tres = (bv, lv, rv) => J(lv) !== J(bv) ? lv : rv;
+  const out = {};
+  new Set([...Object.keys(r), ...Object.keys(l)]).forEach(k => { if (k !== "secoes" && k !== "revisoes" && k !== "revCampo") { const v = tres(b[k], l[k], r[k]); if (v !== undefined) out[k] = v; } });
+  const revs = new Map(); [...(r.revisoes || []), ...(l.revisoes || [])].forEach(x => revs.set(x.n, x));
+  if (revs.size) out.revisoes = [...revs.values()].sort((x, y) => x.n - y.n);
+  const rc = { ...(r.revCampo || {}) }; Object.entries(l.revCampo || {}).forEach(([k, n]) => { rc[k] = Math.max(rc[k] || 0, n); });
+  if (Object.keys(rc).length) out.revCampo = rc;
+  if (out.rev != null || l.rev != null || r.rev != null) out.rev = Math.max(l.rev ?? -1, r.rev ?? -1) < 0 ? undefined : Math.max(l.rev ?? -1, r.rev ?? -1);
+  if (out.rev === undefined) delete out.rev;
+  const bs = new Map((b.secoes || []).map(x => [x.id, x])), rs = new Map((r.secoes || []).map(x => [x.id, x]));
+  out.secoes = (l.secoes || []).map(ls => {
+    const bsx = bs.get(ls.id), rsx = rs.get(ls.id);
+    if (!rsx || rsx.tipo !== ls.tipo) return ls;
+    if (ls.tipo === "campos") {
+      const bc = new Map(((bsx && bsx.campos) || []).map(c => [c.id, c.v])), rc2 = new Map(rsx.campos.map(c => [c.id, c.v]));
+      return { ...ls, campos: ls.campos.map(c => rc2.has(c.id) ? { ...c, v: tres(bc.get(c.id), c.v, rc2.get(c.id)) } : c) };
+    }
+    if (ls.tipo === "tabela") return J(ls.cids) === J(rsx.cids) ? { ...ls, linhas: tres(bsx && bsx.linhas, ls.linhas, rsx.linhas) } : ls;
+    return { ...ls, texto: tres(bsx && bsx.texto, ls.texto, rsx.texto) };
+  });
+  (r.secoes || []).forEach(x => { if (!out.secoes.some(y => y.id === x.id)) out.secoes.push(x); });   // seção criada no outro aparelho
+  return out;
+}
+function brDatas(v) { return [...String(v || "").matchAll(/(\d{1,2})\/(\d{1,2})\/(\d{4})/g)].map(m => `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}`); }
 /* ---- fim das regras compartilhadas ---- */
 
 /* ------------------------- Configuração e login ------------------------- */
