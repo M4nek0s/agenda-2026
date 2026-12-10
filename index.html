@@ -71,7 +71,7 @@
   .pill { font-size: 11.5px; padding: 1px 7px; border-radius: 10px; background: var(--badge); color: var(--muted); white-space: nowrap; }
   .pill.a1 { color: #e5c07b; } .pill.a2 { color: #f39a2e; } .pill.a3 { color: #fff; background: var(--late); }
   .pill.p2 { color: #f39a2e; } .pill.p3 { color: #fff; background: var(--late); }
-  .pill.ok { color: var(--done); } .pill.w { color: var(--wait); } .pill.wl { color: #fff; background: var(--late); }
+  .pill.ok { color: var(--done); } .pill.w { color: var(--wait); } .pill.wh { color: #8fe39b; background: rgba(95,199,122,.14); } .pill.wl { color: #fff; background: var(--late); }
   .pill.obs { color: var(--done); border: 1px solid var(--done); background: none; }
   .ver { text-align: center; color: #4c5664; font-size: 11px; padding: 18px 0 4px; }
   .empty { text-align: center; color: var(--muted); padding: 40px 20px; line-height: 1.6; }
@@ -97,7 +97,8 @@
   .sheet { position: fixed; inset: 0; z-index: 30; }
   .sheet[hidden] { display: none; }
   .sh-bg { position: absolute; inset: 0; background: rgba(0,0,0,.55); }
-  .sh { position: absolute; left: 0; right: 0; bottom: 0; max-height: 92vh; overflow-y: auto; background: #151e2b; border-radius: 18px 18px 0 0;
+  html.folha-aberta, html.folha-aberta body { overflow: hidden; }
+  .sh { position: absolute; left: 0; right: 0; bottom: 0; max-height: 92vh; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; background: #151e2b; border-radius: 18px 18px 0 0;
     padding: 8px 16px calc(18px + env(safe-area-inset-bottom)); box-shadow: 0 -10px 30px rgba(0,0,0,.5); }
   .sh::before { content: ""; display: block; width: 40px; height: 4px; border-radius: 2px; background: #3a4554; margin: 2px auto 10px; }
   .sh h2 { font-size: 18px; margin: 4px 0 12px; }
@@ -204,7 +205,7 @@
    As regras (passar pendentes para o dia seguinte, repetições, espera, etc.)
    são as MESMAS do arquivo do computador: o bloco abaixo é copiado de lá.
    ========================================================================= */
-const APP_VERSAO = "V1.00.15";          // versão do aplicativo do celular (aparece no menu e no rodapé)
+const APP_VERSAO = "V1.00.16";          // versão do aplicativo do celular (aparece no menu e no rodapé)
 let db = { versao: 1, atividades: [] };
 let view = { dia: null, aba: "dia", filtro: "" };
 function visible(a) { return !view.filtro || a.projeto === view.filtro; }
@@ -1158,8 +1159,8 @@ function pills(a, dayKey) {
   if (a.prazo && !a.feita) { const p = prazoInfo(a); out.push(`<span class="pill ${p.lvl}">⏰ ${br(a.prazo)} · ${p.txt}</span>`); }
   if (a.check && a.check.length) { const ok = a.check.filter(x => x.ok).length; out.push(`<span class="pill ${ok === a.check.length ? "ok" : ""}">☑ ${ok}/${a.check.length}</span>`); }
   if (a.aguardando && !a.feita) {
-    const w = a.aguardando, late = w.ate && (dayKey || t) > w.ate;
-    out.push(`<span class="pill ${late ? "wl" : "w"}">⏳ ${esc(w.quem || "resposta")}${w.ate ? (late ? ` · era p/ ${br(w.ate)}` : ` · até ${br(w.ate)}`) : ""}</span>`);
+    const w = a.aguardando, dia = dayKey || t, late = w.ate && dia > w.ate, hoje = w.ate && dia === w.ate;
+    out.push(`<span class="pill ${late ? "wl" : hoje ? "wh" : "w"}">⏳ ${esc(w.quem || "resposta")}${w.ate ? (late ? ` · era p/ ${br(w.ate)}` : hoje ? " · resposta prevista para hoje" : ` · até ${br(w.ate)}`) : ""}</span>`);
   }
   if (a.pedido && a.feita) out.push(`<span class="pill">pedido a ${esc(a.pedido.quem || "—")} · até ${br(a.pedido.ate)}</span>`);
   if (a.anexos && a.anexos.length) out.push(`<span class="pill" style="color:#7fdbff">📎 ${a.anexos.length}</span>`);
@@ -1266,8 +1267,8 @@ function renderBusca(main) {
 
 /* ------------------------------ Folhas (janelas) ------------------------------ */
 const sheet = document.getElementById("sheet"), sh = document.getElementById("sh");
-function abrirFolha(html) { document.getElementById("snack").classList.remove("on"); sh.innerHTML = html; sheet.hidden = false; sh.scrollTop = 0; history.pushState({ folha: 1 }, ""); }
-function fecharFolha(semHistorico) { if (sheet.hidden) return; sheet.hidden = true; if (!semHistorico && history.state && history.state.folha) history.back(); }
+function abrirFolha(html) { document.getElementById("snack").classList.remove("on"); sh.onclick = null; sh.oninput = null; sh.innerHTML = html; const jaAberta = !sheet.hidden; sheet.hidden = false; document.documentElement.classList.add("folha-aberta"); sh.scrollTop = 0; if (!jaAberta) history.pushState({ folha: 1 }, ""); }
+function fecharFolha(semHistorico) { if (sheet.hidden) return; sheet.hidden = true; document.documentElement.classList.remove("folha-aberta"); if (!semHistorico && history.state && history.state.folha) history.back(); }
 sheet.querySelector(".sh-bg").onclick = () => fecharFolha();
 window.addEventListener("popstate", () => fecharFolha(true));   // botão "voltar" do Android fecha a janela
 
@@ -1495,12 +1496,43 @@ function abrirBriefingCel(k) {
   const pr = brProgresso(b);
   abrirFolha(`${b.logo ? `<img src="${b.logo}" alt="" style="max-height:44px;max-width:180px;background:#fff;border-radius:8px;padding:4px 8px;margin-bottom:6px">` : ""}<h2>📒 ${esc(brCampo(b, "Nome comercial") || k)}</h2>
     <p class="note" style="color:${b.rev == null ? "#e5c07b" : "#9cc3ff"};font-weight:600">${esc(revTitulo(b))}</p>
-    <p class="note">${tagHtml(k)} ${pr.ok} de ${pr.tot} itens preenchidos · <b>toque numa informação para copiar</b>. Para editar, use o computador.</p>
+    <p class="note">${tagHtml(k)} ${pr.ok} de ${pr.tot} itens preenchidos · <b>toque numa informação para copiar</b>.</p>
     ${b.secoes.map((s, i) => `<div class="brs"><h3>${i + 1}. ${esc(s.titulo)}</h3>${sec(s)}</div>`).join("")}
-    <div class="btns"><button class="btn" id="voltar">‹ Lista</button><button class="btn" id="fechar">Fechar</button></div>`);
+    <div class="btns"><button class="btn" id="voltar">‹ Lista</button><button class="btn" id="brEd">✏️ Editar</button><button class="btn" id="fechar">Fechar</button></div>`);
   document.getElementById("fechar").onclick = () => fecharFolha();
   document.getElementById("voltar").onclick = () => abrirBriefings();
+  document.getElementById("brEd").onclick = () => editarBriefingCel(k);
   sh.onclick = e => { const c = e.target.closest(".cp[data-copy]"); if (c) copiar(c.dataset.copy); };
+}
+function editarBriefingCel(k) {
+  const d = JSON.parse(JSON.stringify(db.briefings[k]));
+  const ta = (attrs, v) => `<textarea ${attrs} rows="1" style="min-height:44px">${esc(v || "")}</textarea>`;
+  const desenhar = () => {
+    abrirFolha(`<h2>✏️ ${esc(brCampo(d, "Nome comercial") || k)}</h2>
+      <p class="note">Edite os valores e toque em <b>Salvar</b>. Campos, colunas e seções novas continuam sendo criados no computador. Revisões também são emitidas no computador — o que mudar aqui aparece lá como "alteração ainda fora de revisão".</p>
+      ${d.secoes.map((s, i) => `<div class="brs"><h3>${i + 1}. ${esc(s.titulo)}</h3>${
+        s.tipo === "campos" ? s.campos.map((c, j) => `<div class="f">${esc(c.r)}${ta(`data-s="${i}" data-c="${j}"`, c.v)}</div>`).join("")
+        : s.tipo === "tabela" ? s.linhas.map((l, li) => `<div class="brrow">${s.colunas.map((c, j) => `<div class="f">${esc(c)}${ta(`data-s="${i}" data-l="${li}" data-j="${j}"`, l[j])}</div>`).join("")}<button class="btn sm" data-del="${i}:${li}">× apagar esta linha</button></div>`).join("") + `<button class="btn sm" data-add="${i}">＋ linha</button>`
+        : `<div class="f">${ta(`data-s="${i}" data-t="1" style="min-height:110px"`, s.texto)}</div>`}</div>`).join("")}
+      <div class="btns"><button class="btn" id="edCancel">Cancelar</button><button class="btn pri" id="edOk">Salvar</button></div>`);
+    sh.onclick = null;
+    sh.oninput = e => {
+      const el = e.target; if (el.dataset.s == null) return;
+      const s = d.secoes[+el.dataset.s];
+      if (el.dataset.c != null) s.campos[+el.dataset.c].v = el.value;
+      else if (el.dataset.l != null) s.linhas[+el.dataset.l][+el.dataset.j] = el.value;
+      else if (el.dataset.t) s.texto = el.value;
+    };
+    sh.querySelectorAll("[data-add]").forEach(b => b.onclick = () => { const s = d.secoes[+b.dataset.add]; s.linhas.push(s.colunas.map(() => "")); const y = sh.scrollTop; desenhar(); sh.scrollTop = y; });
+    sh.querySelectorAll("[data-del]").forEach(b => b.onclick = () => { const [i, li] = b.dataset.del.split(":").map(Number); if (!confirm("Apagar esta linha?")) return; d.secoes[i].linhas.splice(li, 1); const y = sh.scrollTop; desenhar(); sh.scrollTop = y; });
+    document.getElementById("edCancel").onclick = () => abrirBriefingCel(k);
+    document.getElementById("edOk").onclick = () => {
+      if (JSON.stringify(d.secoes) === JSON.stringify(db.briefings[k].secoes)) { abrirBriefingCel(k); return; }
+      act(() => { d.upd = new Date().toISOString(); db.briefings[k] = d; brSincronizarMarcos(k, d); }, "Briefing salvo.");
+      abrirBriefingCel(k);
+    };
+  };
+  desenhar();
 }
 function abrirNotas() {
   const l = blocosLista();
