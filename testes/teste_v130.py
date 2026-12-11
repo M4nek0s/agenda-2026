@@ -32,7 +32,7 @@ with sync_playwright() as p:
         pg.goto(PC); pg.wait_for_timeout(600)
         pg.evaluate("d => { db = normalizeDb(d); rollover(); document.getElementById('overlay').hidden = true; render(); }", DB)
         print(f"--- tela {w}x{h}")
-        if w == 1366: ok(pg.evaluate("APP_VERSAO") == "V1.00.35", "PC mostra V1.00.35")
+        if w == 1366: ok(pg.evaluate("APP_VERSAO") == "V1.00.36", "PC mostra V1.00.36")
         abrir = lambda: pg.evaluate("() => openDetails(document.querySelector('.day.today .item[data-id=a1]') || document.body, findTask('a1'))")
         abrir(); pg.wait_for_timeout(250)
         bx = pg.locator(".det-modal").bounding_box()

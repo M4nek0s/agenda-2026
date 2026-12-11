@@ -42,7 +42,7 @@ with sync_playwright() as p:
     pg.on("pageerror", lambda e: erros.append(str(e))); pg.on("dialog", lambda d: (dlg.append(d.message), d.accept()))
     pg.goto(PC); pg.wait_for_timeout(600)
     pg.evaluate("d => { db = normalizeDb(d); rollover(); document.getElementById('overlay').hidden = true; resetUndo(); view.aba = 'gas'; render(); }", DB)
-    ok(pg.evaluate("APP_VERSAO") == "V1.00.35", "PC mostra V1.00.35")
+    ok(pg.evaluate("APP_VERSAO") == "V1.00.36", "PC mostra V1.00.36")
     pg.click("#gExcel"); pg.wait_for_timeout(150)
     ok(pg.is_visible("#fxBaixar") and pg.is_visible("#fxImportar"), "Botão 🔁 Excel abre a janela com Baixar e Importar")
     pg.screenshot(path=f"{OUT}/v132_janela.png")
