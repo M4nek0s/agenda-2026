@@ -207,7 +207,7 @@
    As regras (passar pendentes para o dia seguinte, repetições, espera, etc.)
    são as MESMAS do arquivo do computador: o bloco abaixo é copiado de lá.
    ========================================================================= */
-const APP_VERSAO = "V1.00.20";          // versão do aplicativo do celular (aparece no menu e no rodapé)
+const APP_VERSAO = "V1.00.21";          // versão do aplicativo do celular (aparece no menu e no rodapé)
 let db = { versao: 1, atividades: [] };
 let view = { dia: null, aba: "dia", filtro: "" };
 function visible(a) { return !view.filtro || a.projeto === view.filtro; }
@@ -755,7 +755,18 @@ function brSincronizarMarcos(k, b) {
   db.atividades = db.atividades.filter(a => { const apagar = a.brMarco && a.brMarco.startsWith(k + "|") && /\|(venc|vig)\|/.test(a.brMarco) && !vistas.has(a.brMarco); if (apagar) n++; return !apagar; });
   return n;
 }
-function vincDef(v) { return BR_VINC.find(d => d.v === v) || null; }
+function vincDef(v) {
+  const d = BR_VINC.find(d => d.v === v); if (d) return d;
+  const m = /^(doc|seg):(.+)$/.exec(v || ""); if (!m) return null;
+  const linha = m[2];
+  return m[1] === "doc" ? { v, nome: linha, tipo: "doc", linha, titulo: `Providenciar: ${linha}`, kw: [], gen: true }
+                        : { v, nome: `Seguro ${linha}`, tipo: "seguro", linha, titulo: `Contratar o seguro: ${linha}`, kw: [], gen: true };
+}
+function vincLinhaExiste(k, d) {
+  if (!d || !d.gen) return true;
+  const b = (db.briefings || {})[k], s = brSecao(b, d.tipo === "doc" ? "aprovacoes" : "seguros", "tabela");
+  return brLinhas(s, d.linha).length > 0;
+}
 function vincNorm(t) { return " " + norm(t).replace(/[^a-z0-9]+/g, " ").trim() + " "; }
 function brSecao(b, id, tipo) { return ((b && b.secoes) || []).find(s => s.id === id && (!tipo || s.tipo === tipo)) || null; }
 function brAcharCampo(b, par) {
@@ -1179,6 +1190,7 @@ function toggleFeita(a) {
 function vincAoConcluirCel(a) {
   if (!a.brVinc) return;
   const k = a.brVinc.k, d = vincDef(a.brVinc.v); if (!d || !(db.briefings || {})[k]) return;
+  if (!vincLinhaExiste(k, d)) { snack(`📒 A linha "${d.linha}" não existe mais no briefing de ${k}. Nada foi preenchido.`); return; }
   if (vincPreenchido(k, d)) { snack(`📒 O briefing de ${k} já tem ${d.nome} — mantido.`); return; }
   const hoje = iso(today0()), f = (id, rot, extra = "") => `<div class="f">${rot}<input id="${id}" ${extra}></div>`;
   let campos = "";

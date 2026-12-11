@@ -207,7 +207,7 @@
    As regras (passar pendentes para o dia seguinte, repetições, espera, etc.)
    são as MESMAS do arquivo do computador: o bloco abaixo é copiado de lá.
    ========================================================================= */
-const APP_VERSAO = "V1.00.20";          // versão do aplicativo do celular (aparece no menu e no rodapé)
+const APP_VERSAO = "V1.00.21";          // versão do aplicativo do celular (aparece no menu e no rodapé)
 let db = { versao: 1, atividades: [] };
 let view = { dia: null, aba: "dia", filtro: "" };
 function visible(a) { return !view.filtro || a.projeto === view.filtro; }
@@ -490,6 +490,7 @@ function toggleFeita(a) {
 function vincAoConcluirCel(a) {
   if (!a.brVinc) return;
   const k = a.brVinc.k, d = vincDef(a.brVinc.v); if (!d || !(db.briefings || {})[k]) return;
+  if (!vincLinhaExiste(k, d)) { snack(`📒 A linha "${d.linha}" não existe mais no briefing de ${k}. Nada foi preenchido.`); return; }
   if (vincPreenchido(k, d)) { snack(`📒 O briefing de ${k} já tem ${d.nome} — mantido.`); return; }
   const hoje = iso(today0()), f = (id, rot, extra = "") => `<div class="f">${rot}<input id="${id}" ${extra}></div>`;
   let campos = "";

@@ -7,7 +7,7 @@ FUNCS = ['iso','addDays','today0','br','uid','esc','easter','holidays','lastDayO
          'recurringPreviews','colorOf','parseChecklist','doneDate','startDate','fmtFull','norm','cfg','prazoInfo','projRank','projCmp',
          'sortList','findTask','allProjects','tagOpc','isRec','normalizeDb','mergeDb','daysBetween','rollover','statusOf','alertsList','addBusinessDays','prazoRapidoHtml','contarDiasUteis','feriadosNoPeriodo','ligarPrazoRapido','marcoData','marcoAviso','marcosEmAviso','marcosDoDia','marcosFuturos','faltamTxt',
          'hm','quandoTxt','diaDe','haTxt','quandoConcluiu','historico','historicoHtml','statusBusca','buscaRapida','marcar','brCampo','brProgresso',
-         'brSlug','brData','brSincronizarMarcos','vincDef','vincNorm','brSecao','brAcharCampo','brCol','brLinhas','vincPreenchido','vincAberta',
+         'brSlug','brData','brSincronizarMarcos','vincDef','vincLinhaExiste','vincNorm','brSecao','brAcharCampo','brCol','brLinhas','vincPreenchido','vincAberta',
          'segurosComApolice','sugerirVinculo','aplicarVinculo','vincPedido','vincStatus',
          'blocosLista','socioCampos','socioPF','qualificacao','revTitulo','mergeBriefing','brDatas']
 CONSTS = ['MESES','MES_CURTO','holidayCache','PALETTE','colorsChanged','CFG_PADRAO','DIAS_CURTOS','DIA_SEM','BR_VINC','brDD','rev2']
