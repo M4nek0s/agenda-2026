@@ -48,7 +48,7 @@ with sync_playwright() as p:
     pg.on("pageerror", lambda e: erros.append(str(e)))
     pg.on("dialog", lambda d: d.accept())
     pg.goto(PC); pg.wait_for_timeout(800)
-    ok(pg.evaluate("APP_VERSAO") == "V1.00.32", "PC mostra V1.00.32")
+    ok(pg.evaluate("APP_VERSAO") == "V1.00.33", "PC mostra V1.00.33")
     pg.evaluate("d => { db = normalizeDb(d); render(); document.getElementById('overlay').hidden = true; }", DB)
 
     # 1) planilha: SPE, filtros

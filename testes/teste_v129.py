@@ -28,7 +28,7 @@ with sync_playwright() as p:
     pg = ctx.new_page(); erros = []
     pg.on("pageerror", lambda e: erros.append(str(e))); pg.on("dialog", lambda d: d.accept())
     pg.goto(PC); pg.wait_for_timeout(700)
-    ok(pg.evaluate("APP_VERSAO") == "V1.00.32", "PC mostra V1.00.32")
+    ok(pg.evaluate("APP_VERSAO") == "V1.00.33", "PC mostra V1.00.33")
     pg.evaluate(MONTA, K)
     BRIEF = pg.evaluate("JSON.parse(JSON.stringify(db.briefings))")
     pg.evaluate("k => abrirBriefing(k)", K); pg.wait_for_timeout(300)
