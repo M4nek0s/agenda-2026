@@ -48,7 +48,7 @@ with sync_playwright() as p:
     pg.on("pageerror", lambda e: erros.append(str(e)))
     pg.on("dialog", lambda d: d.accept())
     pg.goto(PC); pg.wait_for_timeout(800)
-    ok(pg.evaluate("APP_VERSAO") == "V1.00.31", "PC mostra V1.00.31")
+    ok(pg.evaluate("APP_VERSAO") == "V1.00.32", "PC mostra V1.00.32")
     pg.evaluate("d => { db = normalizeDb(d); render(); document.getElementById('overlay').hidden = true; }", DB)
 
     # 1) planilha: SPE, filtros
@@ -145,7 +145,7 @@ with sync_playwright() as p:
     c.on("pageerror", lambda e: errc.append(str(e)))
     c.route("**/config.js", lambda r: r.fulfill(body="", content_type="application/javascript"))
     c.goto(CEL); c.wait_for_timeout(800)
-    ok(c.evaluate("APP_VERSAO") == "V1.00.22", "Celular mostra V1.00.22")
+    ok(c.evaluate("APP_VERSAO") == "V1.00.23", "Celular mostra V1.00.23")
     c.evaluate("d => { db = normalizeDb(d); }", DB)
     c.evaluate("abrirBriefings()"); c.wait_for_timeout(200)
     itens = c.eval_on_selector_all(".brl [data-k]", "e => e.map(x => x.dataset.k)")

@@ -35,7 +35,7 @@ with sync_playwright() as p:
     pg.on("pageerror", lambda e: erros.append(str(e))); pg.on("dialog", lambda d: d.accept())
     pg.goto(PC); pg.wait_for_timeout(600)
     pg.evaluate("d => { db = normalizeDb(d); rollover(); document.getElementById('overlay').hidden = true; resetUndo(); render(); }", DB)
-    ok(pg.evaluate("APP_VERSAO") == "V1.00.31", "PC mostra V1.00.31")
+    ok(pg.evaluate("APP_VERSAO") == "V1.00.32", "PC mostra V1.00.32")
 
     print("--- 1. eficiência")
     pg.evaluate(FAKE)
@@ -123,7 +123,7 @@ with sync_playwright() as p:
     cel.on("pageerror", lambda e: ec.append(str(e)))
     cel.route("**/config.js", lambda r: r.fulfill(body="", content_type="application/javascript"))
     cel.goto(CEL); cel.wait_for_timeout(700)
-    ok(cel.evaluate("APP_VERSAO") == "V1.00.22", "Celular mostra V1.00.22")
+    ok(cel.evaluate("APP_VERSAO") == "V1.00.23", "Celular mostra V1.00.23")
     cel.evaluate("c => { db = normalizeDb({ versao: 1, atividades: [], config: c, cores: {} }); }", cf)
     ok(cel.evaluate(f"tagHtml({json.dumps(A)})").endswith(">ALFA</span>"), "Celular: etiqueta com sigla")
     ok(cel.evaluate("tagHtml('Geral')").endswith(">Geral</span>"), "Celular: sem sigla mostra o nome")

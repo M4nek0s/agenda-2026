@@ -207,7 +207,7 @@
    As regras (passar pendentes para o dia seguinte, repetições, espera, etc.)
    são as MESMAS do arquivo do computador: o bloco abaixo é copiado de lá.
    ========================================================================= */
-const APP_VERSAO = "V1.00.22";          // versão do aplicativo do celular (aparece no menu e no rodapé)
+const APP_VERSAO = "V1.00.23";          // versão do aplicativo do celular (aparece no menu e no rodapé)
 let db = { versao: 1, atividades: [] };
 let view = { dia: null, aba: "dia", filtro: "" };
 function visible(a) { return !view.filtro || a.projeto === view.filtro; }
@@ -1009,8 +1009,35 @@ document.addEventListener("click", e => {
 }, true);
 
 /* ------------------------------ Sincronização ------------------------------ */
+// cópia neste celular (para abrir rápido e para guardar o que foi feito sem internet).
+// Vai para o IndexedDB, que não tem o limite de ~5 MB do localStorage. Arquivos pequenos ficam também no localStorage (garantia extra);
+// ao abrir, vale a cópia mais recente das duas.
+let _idbCel = null;
+function idbCel() {
+  if (!_idbCel) _idbCel = new Promise((res, rej) => {
+    const r = indexedDB.open("agenda-mobile", 1);
+    r.onupgradeneeded = () => r.result.createObjectStore("kv");
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+  return _idbCel;
+}
 function guardarCache() {
-  try { localStorage.setItem(CACHE, JSON.stringify({ db, baseText, version, pendente, pendCount, fileId })); } catch (e) {}
+  let txt = null;
+  try { txt = JSON.stringify({ db, baseText, version, pendente, pendCount, fileId, salvoEm: Date.now() }); } catch (e) { return; }
+  if (txt.length < 1500000) { try { localStorage.setItem(CACHE, txt); } catch (e) {} }
+  else { try { localStorage.removeItem(CACHE); } catch (e) {} }
+  idbCel().then(d => { d.transaction("kv", "readwrite").objectStore("kv").put(txt, CACHE); }).catch(() => {});
+}
+async function lerCacheCel() {
+  let a = null, b = null;
+  try { a = JSON.parse(localStorage.getItem(CACHE)); } catch (e) {}
+  try {
+    const d = await idbCel();
+    const t = await new Promise(res => { const q = d.transaction("kv").objectStore("kv").get(CACHE); q.onsuccess = () => res(q.result); q.onerror = () => res(null); });
+    b = t ? JSON.parse(t) : null;
+  } catch (e) {}
+  if (a && b) return (b.salvoEm || 0) >= (a.salvoEm || 0) ? b : a;
+  return b || a;
 }
 function setSync(kind, text, acao) {
   const el = document.getElementById("sync");
@@ -1716,7 +1743,7 @@ setInterval(() => { const t = iso(today0()); if (t !== ultimoDia) { if (view.dia
 /* ------------------------------ Início ------------------------------ */
 (async function iniciar() {
   try {
-    const c = JSON.parse(localStorage.getItem(CACHE));
+    const c = await lerCacheCel();
     if (c && c.db && (!c.fileId || c.fileId === fileId)) { db = c.db; baseText = c.baseText; version = c.version; pendente = !!c.pendente; pendCount = c.pendCount || (c.pendente ? 1 : 0); }
   } catch (e) {}
   view.dia = iso(today0());

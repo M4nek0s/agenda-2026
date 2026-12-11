@@ -7,7 +7,7 @@ O arquivo do computador (`agenda-de-atividades.html`) **não fica no GitHub**. O
 
 ## Como rodar
 
-Precisa de Python com Playwright e do Google Chrome.
+Precisa de Python com Playwright, openpyxl e do Google Chrome (o LibreOffice é opcional).
 
 ```
 PC_HTML=/caminho/agenda-de-atividades.html \
@@ -27,6 +27,7 @@ Variáveis opcionais: `CHROME` (caminho do Chrome) e `OUT` (pasta dos prints; pa
 | teste_v129.py | V1.00.29 | Vínculo com o briefing para linhas novas (Aprovações e Seguros), PC e celular |
 | teste_v130.py | V1.00.30 | Janela 📝 no centro da tela (fecha só em Salvar/✕/Cancelar), notebook e monitor grande |
 | teste_v131.py | V1.00.31 | Desfazer leve (20), JSON compacto, cópia de emergência no IndexedDB, redesenho só quando muda, barra ☰, ajuda, siglas, agrupar hoje |
+| teste_v132.py | V1.00.32 | Financeiro no Excel (baixar, conferência, importar sem apagar, desmarcar pago só com confirmação, desfazer) · celular com cópia local no IndexedDB |
 
 Os testes de versões antigas continuam valendo: confirmam que nada do que já funcionava quebrou.
 Ao rodar numa versão nova, ajuste só a linha que confere o número da versão.

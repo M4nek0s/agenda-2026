@@ -28,7 +28,7 @@ with sync_playwright() as p:
     pg = ctx.new_page(); erros = []
     pg.on("pageerror", lambda e: erros.append(str(e))); pg.on("dialog", lambda d: d.accept())
     pg.goto(PC); pg.wait_for_timeout(700)
-    ok(pg.evaluate("APP_VERSAO") == "V1.00.31", "PC mostra V1.00.31")
+    ok(pg.evaluate("APP_VERSAO") == "V1.00.32", "PC mostra V1.00.32")
     pg.evaluate(MONTA, K)
     BRIEF = pg.evaluate("JSON.parse(JSON.stringify(db.briefings))")
     pg.evaluate("k => abrirBriefing(k)", K); pg.wait_for_timeout(300)
@@ -93,7 +93,7 @@ with sync_playwright() as p:
     c.on("pageerror", lambda e: errc.append(str(e)))
     c.route("**/config.js", lambda r: r.fulfill(body="", content_type="application/javascript"))
     c.goto(CEL); c.wait_for_timeout(700)
-    ok(c.evaluate("APP_VERSAO") == "V1.00.22", "Celular mostra V1.00.22")
+    ok(c.evaluate("APP_VERSAO") == "V1.00.23", "Celular mostra V1.00.23")
     c.evaluate("bs => { db = normalizeDb({ versao: 1, atividades: [], briefings: bs }); }", BRIEF)
     ok(c.evaluate("vincDef('doc:TESTE').titulo") == "Providenciar: TESTE", "Celular entende o vínculo genérico")
     c.evaluate("k => { db.atividades.push({ id: 'c1', titulo: 'x', projeto: k, data: iso(today0()), feita: true, brVinc: { k, v: 'doc:TESTE' } }); vincAoConcluirCel(findTask('c1')); }", K)
