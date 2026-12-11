@@ -35,7 +35,7 @@ with sync_playwright() as p:
     pg.on("pageerror", lambda e: erros.append(str(e))); pg.on("dialog", lambda d: d.accept())
     pg.goto(PC); pg.wait_for_timeout(600)
     pg.evaluate("d => { db = normalizeDb(d); rollover(); document.getElementById('overlay').hidden = true; resetUndo(); render(); }", DB)
-    ok(pg.evaluate("APP_VERSAO") == "V1.00.36", "PC mostra V1.00.36")
+    ok(pg.evaluate("APP_VERSAO") == "V1.00.37", "PC mostra V1.00.37")
 
     print("--- 1. eficiência")
     pg.evaluate(FAKE)

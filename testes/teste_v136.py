@@ -43,7 +43,7 @@ with sync_playwright() as p:
         pg.goto(PC); pg.wait_for_timeout(600)
         pg.evaluate("d => { db = normalizeDb(d); rollover(); document.getElementById('overlay').hidden = true; resetUndo(); render(); }", DB)
         pg.wait_for_timeout(200)
-        ok(pg.evaluate("APP_VERSAO") == "V1.00.36", "PC mostra V1.00.36")
+        ok(pg.evaluate("APP_VERSAO") == "V1.00.37", "PC mostra V1.00.37")
         ok(pg.evaluate("document.body.classList.contains('painel')"), "Painel é a tela principal")
         ok(pg.evaluate("!document.getElementById('nav3') && !document.getElementById('d3PrevW')"), "Faixa antiga de navegação e botões de semana saíram")
         ok(pg.evaluate("document.querySelectorAll('#cal .day').length") == 1, "Centro mostra só o dia")
