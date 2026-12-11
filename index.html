@@ -207,7 +207,7 @@
    As regras (passar pendentes para o dia seguinte, repetições, espera, etc.)
    são as MESMAS do arquivo do computador: o bloco abaixo é copiado de lá.
    ========================================================================= */
-const APP_VERSAO = "V1.00.19";          // versão do aplicativo do celular (aparece no menu e no rodapé)
+const APP_VERSAO = "V1.00.20";          // versão do aplicativo do celular (aparece no menu e no rodapé)
 let db = { versao: 1, atividades: [] };
 let view = { dia: null, aba: "dia", filtro: "" };
 function visible(a) { return !view.filtro || a.projeto === view.filtro; }
@@ -366,6 +366,7 @@ function allProjects() {
   return [...new Set([...db.atividades.map(a => a.projeto), ...Object.keys(db.cores || {})].filter(Boolean))]
     .sort((a, b) => (a === "Geral") - (b === "Geral") || a.localeCompare(b, "pt-BR"));
 }
+function tagOpc(p) { const e = (((typeof db !== "undefined" && db && db.config) || {}).etiquetas || {})[p] || {}; return { br: e.br !== false, fin: e.fin !== false }; }
 function isRec(a) { return !!(a.recorrencia && (db.recorrencias || []).some(r => r.id === a.recorrencia)); }
 function normalizeDb(obj) {
   if (obj && Array.isArray(obj.atividades)) return { versao: 1, ...obj };
@@ -1535,7 +1536,7 @@ function copiar(v) {
 }
 /* ---- 📒 Briefing (só leitura no celular; editar no computador) ---- */
 function abrirBriefings() {
-  const bs = db.briefings || {}, ks = Object.keys(bs).sort((x, y) => norm(x).localeCompare(norm(y)));
+  const bs = db.briefings || {}, ks = Object.keys(bs).filter(k => tagOpc(k).br).sort((x, y) => norm(x).localeCompare(norm(y)));
   abrirFolha(`<h2>📒 Briefing dos empreendimentos</h2>
     ${ks.length ? `<div class="brl">${ks.map(k => `<button data-k="${esc(k)}"><span class="dot" style="background:${colorOf(k)}"></span><span class="nm">${esc(brCampo(bs[k], "Nome comercial") || k)}<br><small>${esc(k)}</small></span><small>${brProgresso(bs[k]).pct}%</small></button>`).join("")}</div>`
       : `<p class="note">Nenhum briefing ainda. Eles são criados e editados no computador (botão 📒 Briefing).</p>`}

@@ -5,7 +5,7 @@ src = open(DESK, encoding='utf-8').read()
 lines = src.split('\n')
 FUNCS = ['iso','addDays','today0','br','uid','esc','easter','holidays','lastDayOfMonth','ruleMatches','ruleText','generateRecurring',
          'recurringPreviews','colorOf','parseChecklist','doneDate','startDate','fmtFull','norm','cfg','prazoInfo','projRank','projCmp',
-         'sortList','findTask','allProjects','isRec','normalizeDb','mergeDb','daysBetween','rollover','statusOf','alertsList','addBusinessDays','prazoRapidoHtml','contarDiasUteis','feriadosNoPeriodo','ligarPrazoRapido','marcoData','marcoAviso','marcosEmAviso','marcosDoDia','marcosFuturos','faltamTxt',
+         'sortList','findTask','allProjects','tagOpc','isRec','normalizeDb','mergeDb','daysBetween','rollover','statusOf','alertsList','addBusinessDays','prazoRapidoHtml','contarDiasUteis','feriadosNoPeriodo','ligarPrazoRapido','marcoData','marcoAviso','marcosEmAviso','marcosDoDia','marcosFuturos','faltamTxt',
          'hm','quandoTxt','diaDe','haTxt','quandoConcluiu','historico','historicoHtml','statusBusca','buscaRapida','marcar','brCampo','brProgresso',
          'brSlug','brData','brSincronizarMarcos','vincDef','vincNorm','brSecao','brAcharCampo','brCol','brLinhas','vincPreenchido','vincAberta',
          'segurosComApolice','sugerirVinculo','aplicarVinculo','vincPedido','vincStatus',
