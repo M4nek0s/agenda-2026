@@ -123,7 +123,7 @@ with sync_playwright() as p:
     cel.on("pageerror", lambda e: ec.append(str(e)))
     cel.route("**/config.js", lambda r: r.fulfill(body="", content_type="application/javascript"))
     cel.goto(CEL); cel.wait_for_timeout(700)
-    ok(cel.evaluate("APP_VERSAO") == "V1.00.23", "Celular mostra V1.00.23")
+    ok(cel.evaluate("APP_VERSAO") == "V1.00.24", "Celular mostra V1.00.24")
     cel.evaluate("c => { db = normalizeDb({ versao: 1, atividades: [], config: c, cores: {} }); }", cf)
     ok(cel.evaluate(f"tagHtml({json.dumps(A)})").endswith(">ALFA</span>"), "Celular: etiqueta com sigla")
     ok(cel.evaluate("tagHtml('Geral')").endswith(">Geral</span>"), "Celular: sem sigla mostra o nome")

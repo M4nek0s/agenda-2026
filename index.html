@@ -169,6 +169,49 @@
   #snack.on { display: flex; }
   #snack span { flex: 1; font-size: 14px; }
   #snack button { background: none; border: 0; color: var(--today); font-weight: 700; font-size: 14px; }
+
+  /* Tablet deitado (V1.00.24): painel em 3 colunas, parecido com o do computador. Celular e tablet em pé não mudam. */
+  #tBusca { display: none; }
+  html.tab body { padding-bottom: 0; }
+  html.tab header { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; padding-left: 10px; padding-right: 10px; }
+  html.tab .bar { padding: 6px 0; flex: none; }
+  html.tab .dt { min-width: 220px; }
+  html.tab .chips { flex: 1; min-width: 0; padding: 6px 0; }
+  html.tab .sync { flex-basis: 100%; order: 9; padding: 0 0 6px; }
+  html.tab .sync:empty { display: none; }
+  html.tab #tBusca { display: block; background: var(--badge); border: 1px solid var(--line); border-radius: 10px; height: 38px; padding: 0 14px; font-size: 15px; }
+  html.tab nav#tabs { display: none; }
+  html.tab #fab { bottom: calc(18px + env(safe-area-inset-bottom)); right: 18px; }
+  html.tab #snack { left: auto; right: 90px; width: 520px; bottom: calc(18px + env(safe-area-inset-bottom)); }
+  html.tab .sh { left: 50%; right: auto; width: min(700px, 94vw); transform: translateX(-50%); }
+  html.tab main.painel { display: grid; grid-template-columns: 300px minmax(0, 1fr) 300px; gap: 10px; padding: 10px !important; height: calc(100dvh - var(--hh, 56px)); }
+  .painel .col { overflow-y: auto; min-height: 0; scrollbar-width: none; overscroll-behavior: contain; }
+  .painel .col::-webkit-scrollbar { display: none; }
+  .painel .lado { opacity: .62; transition: opacity .2s; } .painel .lado.quente { opacity: 1; }
+  .painel h4 { margin: 2px 4px 8px; font-size: 12.5px; letter-spacing: .6px; text-transform: uppercase; color: var(--head-text); display: flex; justify-content: space-between; align-items: center; white-space: nowrap; gap: 6px; }
+  .painel h4 .cnt { background: var(--badge); border-radius: 9px; padding: 0 7px; font-size: 11.5px; color: var(--muted); }
+  .painel h4 .bad { background: var(--late); color: #fff; border-radius: 9px; padding: 0 7px; font-size: 11px; text-transform: none; letter-spacing: 0; }
+  .painel .caixa { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; margin-bottom: 14px; }
+  .painel .wcol .caixa { box-shadow: inset 3px 0 0 var(--wait); }
+  .painel .lado .row { padding: 8px 10px; gap: 9px; background: #131c28; }
+  .painel .lado .row .ck { width: 22px; height: 22px; }
+  .painel .lado .row .l1, .painel .lado .row .wline { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .painel .lado .row .l1 { font-size: 14px; }
+  .painel .lado .row .l2 { display: none; }
+  .painel .vazio { color: var(--muted); font-size: 13px; padding: 10px 12px; }
+  .painel .centro { border: 2px solid var(--line); border-radius: 10px; background: #101823; }
+  .painel .centro.hoje { border-color: var(--today); }
+  .painel .centro .hd { position: sticky; top: 0; z-index: 2; background: var(--head); color: var(--head-text); text-align: center; font-weight: 700; padding: 7px; font-size: 15px; letter-spacing: .4px; }
+  .painel .centro.hoje .hd { background: var(--today); color: #1b1206; }
+  .painel .centro .hd span { font-weight: 500; margin-left: 10px; font-size: 13.5px; }
+  .painel .centro .sum { display: none; }
+  .painel .centro .row { padding: 9px 14px; }
+  .painel .ddia { font-size: 12px; color: var(--muted); padding: 7px 10px 3px; font-weight: 600; }
+  .painel .ddia.am { color: var(--today); }
+  .painel .mrow { display: flex; gap: 8px; align-items: center; padding: 8px 10px; background: #131c28; border-bottom: 1px solid #1a2431; font-size: 14px; white-space: nowrap; }
+  .painel .mrow .d { color: var(--muted); font-size: 12.5px; width: 40px; flex: none; } .painel .mrow .d.r { color: var(--late); }
+  .painel .mrow .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--marco); }
+  .painel .mrow .fx { color: var(--late); font-size: 12px; flex: none; }
 </style>
 </head>
 <body>
@@ -183,6 +226,7 @@
   </div>
   <div class="chips" id="projChips"></div>
   <div class="sync" id="sync"></div>
+  <button id="tBusca">🔎 Buscar</button>
 </header>
 
 <main id="main"></main>
@@ -207,7 +251,7 @@
    As regras (passar pendentes para o dia seguinte, repetições, espera, etc.)
    são as MESMAS do arquivo do computador: o bloco abaixo é copiado de lá.
    ========================================================================= */
-const APP_VERSAO = "V1.00.23";          // versão do aplicativo do celular (aparece no menu e no rodapé)
+const APP_VERSAO = "V1.00.24";          // versão do aplicativo do celular (aparece no menu e no rodapé)
 let db = { versao: 1, atividades: [] };
 let view = { dia: null, aba: "dia", filtro: "" };
 function visible(a) { return !view.filtro || a.projeto === view.filtro; }
@@ -1310,10 +1354,53 @@ function render() {
   document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("on", b.dataset.t === view.aba));
   document.getElementById("fab").style.display = view.aba === "busca" ? "none" : "";
   const main = document.getElementById("main");
-  if (view.aba === "wait") main.innerHTML = renderWait();
+  // tablet deitado: painel em 3 colunas (o ⏳ fica sempre à vista, então a aba "Aguardando" vira o painel)
+  const tab = modoTablet();
+  document.documentElement.classList.toggle("tab", tab);
+  if (tab && view.aba === "wait") view.aba = "dia";
+  document.getElementById("tBusca").textContent = view.aba === "busca" ? "📅 Painel" : "🔎 Buscar";
+  main.classList.toggle("painel", tab && view.aba === "dia");
+  if (tab) document.documentElement.style.setProperty("--hh", document.querySelector("header").offsetHeight + "px");
+  if (tab && view.aba === "dia") main.innerHTML = renderPainel();
+  else if (view.aba === "wait") main.innerHTML = renderWait();
   else if (view.aba === "busca") renderBusca(main);
   else main.innerHTML = renderDia();
-  if (view.aba !== "busca") main.insertAdjacentHTML("beforeend", `<div class="ver">Agenda ${APP_VERSAO}</div>`);
+  if (view.aba !== "busca" && !(tab && view.aba === "dia")) main.insertAdjacentHTML("beforeend", `<div class="ver">Agenda ${APP_VERSAO}</div>`);
+}
+// Tablet = tela larga e deitada (ex.: Xiaomi Pad 6 deitado ≈ 1280 x 800). Celular e tablet em pé continuam com a tela de sempre.
+function modoTablet() { return Math.min(screen.width, screen.height) >= 600 && innerWidth >= 900 && innerWidth > innerHeight; }   // celular deitado não conta (lado menor da tela < 600)
+function renderPainel() {
+  const t = iso(today0()), key = view.dia, d = new Date(key + "T00:00");
+  // esquerda: ⏳ aguardando resposta, pelo prazo da resposta (igual à coluna do PC)
+  const w = db.atividades.filter(a => a.aguardando && !a.feita && visible(a)).sort((a, b) => (a.aguardando.ate || "9").localeCompare(b.aguardando.ate || "9"));
+  const atras = w.filter(a => a.aguardando.ate && a.aguardando.ate < t).length;
+  const esq = `<h4><span>⏳ Aguardando</span><span>${atras ? `<span class="bad">${atras} atrasado${atras > 1 ? "s" : ""}</span> ` : ""}<span class="cnt">${w.length}</span></span></h4>` +
+    `<div class="caixa">${w.map(a => rowHtml(a)).join("") || `<div class="vazio">Nenhum pedido aguardando resposta.</div>`}</div>`;
+  // centro: o dia (mesma lista do celular)
+  const own = db.atividades.filter(a => a.data === key && visible(a) && a.tipo !== "marco");
+  const nf = own.filter(a => !a.feita).length, nd = own.filter(a => a.feita).length;
+  const rel = key === t ? "HOJE · " : key === iso(addDays(today0(), 1)) ? "AMANHÃ · " : key === iso(addDays(today0(), -1)) ? "ONTEM · " : "";
+  const centro = `<div class="hd">${rel}${DIAS_LONGOS[d.getDay()].toUpperCase()}, ${d.getDate()} ${MESES[d.getMonth()].slice(0, 3).toUpperCase()}` +
+    `<span>${key >= t ? `${nf} a fazer · ` : ""}${nd} feita${nd === 1 ? "" : "s"}</span></div>${renderDia()}<div class="ver">Agenda ${APP_VERSAO}</div>`;
+  // direita: ⚑ próximos marcos (90 dias) e 📅 o que está agendado nos próximos 30 dias, separado por dia
+  const mf = marcosFuturos(t).filter(x => x.n <= 90);
+  const amanha = iso(addDays(today0(), 1)), fim = iso(addDays(today0(), 30));
+  const fut = sortList(db.atividades.filter(a => a.tipo !== "marco" && !a.feita && !a.aguardando && a.data > t && a.data <= fim && visible(a))).sort((a, b) => a.data.localeCompare(b.data));
+  const dias = [...new Set(fut.map(a => a.data))];
+  const dm = k => { const x = new Date(k + "T00:00"); return `${k === amanha ? "Amanhã · " : ""}${DIAS_LONGOS[x.getDay()]}, ${br(k)}`; };
+  const dir = `<h4><span>⚑ Próximos marcos</span><span class="cnt">${mf.length}</span></h4><div class="caixa">` +
+    (mf.map(x => { const av = x.n <= marcoAviso(x.a);
+      return `<div class="mrow" data-mk="${x.a.id}"><span class="d ${av ? "r" : ""}">${br(x.d)}</span>${tagHtml(x.a.projeto)}<span class="t" title="${esc(x.a.titulo)}">⚑ ${esc(x.a.titulo)}</span>${av ? `<span class="fx">${faltamTxt(x.n)}</span>` : ""}</div>`; }).join("") ||
+      `<div class="vazio">Nenhum marco nos próximos 90 dias.</div>`) + `</div>` +
+    `<h4><span>📅 Próximos 30 dias</span><span class="cnt">${fut.length}</span></h4><div class="caixa">` +
+    (dias.map(k => `<div class="ddia ${k === amanha ? "am" : ""}">${dm(k)}</div>` + fut.filter(a => a.data === k).map(a => rowHtml(a)).join("")).join("") ||
+      `<div class="vazio">Nada agendado nos próximos 30 dias.</div>`) + `</div>`;
+  // laterais apagadas; acendem quando há algo para hoje ou atrasado (como no PC)
+  const quenteE = w.some(a => a.aguardando.ate && a.aguardando.ate <= t);
+  const quenteD = mf.some(x => x.n <= marcoAviso(x.a)) || fut.some(a => a.data === amanha);
+  return `<section class="col lado wcol ${quenteE ? "quente" : ""}">${esq}</section>` +
+    `<section class="col centro ${key === t ? "hoje" : ""}">${centro}</section>` +
+    `<section class="col lado ${quenteD ? "quente" : ""}">${dir}</section>`;
 }
 
 function renderDia() {
@@ -1718,8 +1805,15 @@ document.getElementById("menu").onclick = abrirMenu;
 document.getElementById("fab").onclick = abrirNova;
 document.getElementById("projChips").onclick = e => { const c = e.target.closest(".chip"); if (c) { view.filtro = c.dataset.p; render(); } };
 document.getElementById("tabs").onclick = e => { const b = e.target.closest("button"); if (b) { view.aba = b.dataset.t; render(); window.scrollTo(0, 0); if (view.aba === "busca") setTimeout(() => { const q = document.getElementById("q"); if (q) q.focus(); }, 50); } };
+document.getElementById("tBusca").onclick = () => { view.aba = view.aba === "busca" ? "dia" : "busca"; render(); if (view.aba === "busca") setTimeout(() => { const q = document.getElementById("q"); if (q) q.focus(); }, 50); };
+// virou o tablet (deitado ↔ em pé): redesenha no formato certo
+let _tabAntes = modoTablet();
+// a altura do topo muda quando aparece uma mensagem de sincronização: as colunas acompanham
+if (window.ResizeObserver) new ResizeObserver(() => { if (modoTablet()) document.documentElement.style.setProperty("--hh", document.querySelector("header").offsetHeight + "px"); }).observe(document.querySelector("header"));
+window.addEventListener("resize", () => { const m = modoTablet(); if (m !== _tabAntes) { _tabAntes = m; render(); } else if (m) document.documentElement.style.setProperty("--hh", document.querySelector("header").offsetHeight + "px"); });
 document.getElementById("main").addEventListener("click", e => {
   if (e.target.closest("#tgFeitas")) { view.verFeitas = !view.verFeitas; render(); return; }
+  const mkr = e.target.closest(".mrow[data-mk]"); if (mkr) { abrirAtividade(mkr.dataset.mk); return; }
   const row = e.target.closest(".row[data-id]"); if (!row) return;
   const fb = e.target.closest("[data-frase]");
   if (fb) { const a = findTask(row.dataset.id); if (a) enviarFrase(statusBusca(a).frase, fb.dataset.frase); return; }
@@ -1730,7 +1824,7 @@ document.getElementById("main").addEventListener("click", e => {
 document.getElementById("main").addEventListener("input", e => { if (e.target.id === "q") { buscaQ = e.target.value; renderBusca(document.getElementById("main")); } });
 // deslizar para o lado troca de dia
 let tx = null, ty = null;
-document.getElementById("main").addEventListener("touchstart", e => { if (view.aba !== "dia") return; tx = e.touches[0].clientX; ty = e.touches[0].clientY; }, { passive: true });
+document.getElementById("main").addEventListener("touchstart", e => { if (view.aba !== "dia") return; if (modoTablet() && !e.target.closest(".centro")) { tx = null; return; } tx = e.touches[0].clientX; ty = e.touches[0].clientY; }, { passive: true });
 document.getElementById("main").addEventListener("touchend", e => {
   if (tx === null || view.aba !== "dia") return;
   const dx = e.changedTouches[0].clientX - tx, dy = e.changedTouches[0].clientY - ty; tx = null;

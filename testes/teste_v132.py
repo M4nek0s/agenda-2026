@@ -151,7 +151,7 @@ with sync_playwright() as p:
     cel.on("pageerror", lambda e: ec.append(str(e)))
     cel.route("**/config.js", lambda r: r.fulfill(body="", content_type="application/javascript"))
     cel.goto(CEL); cel.wait_for_timeout(700)
-    ok(cel.evaluate("APP_VERSAO") == "V1.00.23", "Celular mostra V1.00.23")
+    ok(cel.evaluate("APP_VERSAO") == "V1.00.24", "Celular mostra V1.00.24")
     cel.evaluate("() => { db = normalizeDb({ versao: 1, atividades: [{ id: 'p1', titulo: 'pequeno', data: '2026-12-11' }] }); guardarCache(); }"); cel.wait_for_timeout(400)
     r = cel.evaluate("async () => { const c = await lerCacheCel(); return [c && c.db.atividades[0].titulo, !!localStorage.getItem(CACHE)]; }")
     ok(r == ["pequeno", True], "Arquivo pequeno: cópia no IndexedDB e também no localStorage")
