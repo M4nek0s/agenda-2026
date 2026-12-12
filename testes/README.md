@@ -32,3 +32,5 @@ Variáveis opcionais: `CHROME` (caminho do Chrome) e `OUT` (pasta dos prints; pa
 
 Os testes de versões antigas continuam valendo: confirmam que nada do que já funcionava quebrou.
 Ao rodar numa versão nova, ajuste só a linha que confere o número da versão.
+| teste_v133.py | V1.00.33 | Anexo que não salva (pasta movida/renomeada): instrução em português, botão para escolher a pasta de novo e salvar sozinho |
+| teste_v134.py | V1.00.34 | ⏳ Aguardando numa janela no centro (sem a coluna da esquerda; muda junto com a agenda; Esc/✕/clique fora fecham; filtro) · aviso do backup em português (HTML ou pasta mudou de lugar) |
