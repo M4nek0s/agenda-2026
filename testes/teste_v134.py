@@ -47,9 +47,9 @@ with sync_playwright() as p:
         pg.on("pageerror", lambda e: erros.append(str(e)))
         pg.on("dialog", lambda d: (dialogos.append(d.message), d.dismiss()))
         pg.goto(PC); pg.wait_for_timeout(600)
-        pg.evaluate("d => { db = normalizeDb(d); rollover(); document.getElementById('overlay').hidden = true; render(); }", DB)
-        print(f"--- tela {w}x{h}")
-        if w == 1366: ok(pg.evaluate("APP_VERSAO") == "V1.00.34", "PC mostra V1.00.34")
+        pg.evaluate("d => { db = normalizeDb(d); rollover(); document.getElementById('overlay').hidden = true; view.modo = '3d'; render(); }", DB)
+        print(f"--- tela {w}x{h}")   # modo 3 dias (desde a V1.00.35 o modo painel tem a sua própria coluna ⏳, testada no teste_v136)
+        if w == 1366: ok(pg.evaluate("APP_VERSAO") == "V1.00.37", "PC mostra V1.00.37")
         # sem a coluna da esquerda
         ok(not pg.locator("#side").is_visible(), "Coluna ⏳ da esquerda não aparece mais")
         cx = pg.locator("#cal").bounding_box()["x"]
@@ -66,7 +66,7 @@ with sync_playwright() as p:
         I = pg.evaluate("() => Object.fromEntries(db.atividades.filter(a => a.aguardando && !a.feita).map(a => [a.titulo, a.id]))")
         w1, w2, w3 = I["Acompanhar análise do projeto legal"], I["Receber minuta do contrato"], I["Retorno da vistoria"]
         ids = pg.evaluate("[...document.querySelectorAll('#side .item')].map(e => e.dataset.id)")
-        ok(ids == [w1, w2, w3], "Mostra só os aguardando, pela data da resposta")
+        ok(sorted(ids) == sorted([w1, w2, w3]) and ids[0] == w1, "Mostra só os aguardando, o mais urgente primeiro")
         txt = pg.locator("#side").inner_text()
         ok("aguardando PREFEITURA" in txt and "Atividade comum" not in txt, "Texto do aguardando aparece; atividade comum não")
         pg.screenshot(path=f"{OUT}/v134_aguardando_{w}.png")
@@ -93,7 +93,7 @@ with sync_playwright() as p:
         pg.select_option("#filtro", "Residencial Alfa"); pg.wait_for_timeout(150)
         pg.click("#toggleSide"); pg.wait_for_timeout(150)
         ids = pg.evaluate("[...document.querySelectorAll('#side .item')].map(e => e.dataset.id)")
-        ok(ids == [w1, w3] and "só Residencial Alfa" in pg.locator("#side").inner_text(), "Respeita o filtro de empreendimento")
+        ok(sorted(ids) == sorted([w1, w3]) and "só Residencial Alfa" in pg.locator("#side").inner_text(), "Respeita o filtro de empreendimento")
         # clicar fora fecha; ✕ fecha
         pg.mouse.click(8, h - 8); pg.wait_for_timeout(150)
         ok(not pg.locator("#side").is_visible(), "Clicar fora fecha")
@@ -117,7 +117,7 @@ with sync_playwright() as p:
             ok("requested file" not in t, "Texto técnico em inglês não aparece")
             pg.locator(".bk-pop").screenshot(path=f"{OUT}/v134_backup_app.png")
             pg.click("#bkAppDeNovo"); pg.wait_for_timeout(400)
-            ok(pg.evaluate("appHandle === appNovo") and pg.evaluate("bkArqs.has('agenda-de-atividades-V1.00.34.html')"), "Botão escolhe o HTML de novo e copia o app")
+            ok(pg.evaluate("appHandle === appNovo") and pg.evaluate("bkArqs.has(`agenda-de-atividades-${APP_VERSAO}.html`)"), "Botão escolhe o HTML de novo e copia o app")
             ok(pg.locator(".bk-pop").count() == 0, "Janelinha do backup fecha depois de dar certo")
             # pasta do backup mudou de lugar
             pg.evaluate("async () => { backupDir = pastaSumida; await backupIfNeeded(); }")

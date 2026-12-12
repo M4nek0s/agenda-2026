@@ -47,7 +47,7 @@ with sync_playwright() as p:
     pg.on("dialog", lambda d: d.dismiss())
     pg.goto(PC); pg.wait_for_timeout(600)
     pg.evaluate("d => { db = normalizeDb(d); rollover(); document.getElementById('overlay').hidden = true; render(); }", DB)
-    ok(pg.evaluate("APP_VERSAO") == "V1.00.34", "PC mostra V1.00.34")
+    ok(pg.evaluate("APP_VERSAO") == "V1.00.37", "PC mostra V1.00.37")
     pg.evaluate(FAKES)
     pg.evaluate("() => openDetails(document.querySelector('.day.today .item[data-id=a1]') || document.body, findTask('a1'))")
     pg.wait_for_timeout(300)

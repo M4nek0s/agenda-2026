@@ -28,6 +28,7 @@ Variáveis opcionais: `CHROME` (caminho do Chrome) e `OUT` (pasta dos prints; pa
 | teste_v130.py | V1.00.30 | Janela 📝 no centro da tela (fecha só em Salvar/✕/Cancelar), notebook e monitor grande |
 | teste_v131.py | V1.00.31 | Desfazer leve (20), JSON compacto, cópia de emergência no IndexedDB, redesenho só quando muda, barra ☰, ajuda, siglas, agrupar hoje |
 | teste_v132.py | V1.00.32 | Financeiro no Excel (baixar, conferência, importar sem apagar, desmarcar pago só com confirmação, desfazer) · celular com cópia local no IndexedDB |
+| teste_v1cel24.py | celular V1.00.24 | Tablet deitado: painel em 3 colunas (⏳ aguardando · dia · marcos e próximos 30 dias), busca no topo, janela centralizada, virar o tablet; celular e tablet em pé continuam iguais |
 
 Os testes de versões antigas continuam valendo: confirmam que nada do que já funcionava quebrou.
 Ao rodar numa versão nova, ajuste só a linha que confere o número da versão.
